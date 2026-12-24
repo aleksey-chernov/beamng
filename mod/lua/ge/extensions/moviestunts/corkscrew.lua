@@ -245,7 +245,7 @@ function M.start(cfg)
   setSite(cfg.site)
   for _, id in ipairs(cfg.removeVehicles or {}) do local v = getObjectByID(id); if v then v:delete() end end
   ensureRamp(cfg)
-  run = { cfg = cfg, phase = 'settle', clock = 0, frame = 0, t = 0, turns = 0, samples = {}, cuts = {} }
+  run = { cfg = cfg, phase = 'settle', clock = 0, frame = 0, t = 0, turns = 0, samples = {}, cuts = {}, frameTimes = {}, lastSave = 0 }
   local start = vec3(cfg.car.refOffsetX or 0, -cfg.runUp, 0)
   start.z = groundZ(start) + 0.5
   local v = core_vehicles.spawnNewVehicle(cfg.car.model, {
@@ -285,7 +285,7 @@ end
 local function finish()
   be:setSimulationTimeScale(1)
   if run.cfg.capture then giveCamera() end
-  jsonWriteFile('moviestunts/result.json', { cg = run.cg, cgHeight = run.cgHeight, frames = run.frame, cuts = run.cuts,
+  jsonWriteFile('moviestunts/result.json', { cg = run.cg, cgHeight = run.cgHeight, frames = run.frame, cuts = run.cuts, frameTimes = run.frameTimes,
     lip = { y = ramp.lip.y, z = ramp.lip.z }, clearance = ramp.clearance, samples = run.samples }, false)
   run.phase = 'done'
 end
@@ -302,6 +302,9 @@ end
 -- Camera kinds: view (a game camera such as 'driver'), mount (fixed to the car),
 -- wheelMount (fixed to the car, placed from the steering wheel),
 -- to (a move from eye to to), otherwise a tripod (or follow) that tracks the car.
+local AIM_LAG = 0.05     -- seconds a roadside camera trails the car
+local STOPPED = 0.0001   -- time scale while a picture is taken
+local RUN_FACTOR = 2     -- run faster between pictures to make up for the stops
 local function aimCamera(dtSim)
   local shot = run.shot
   local c = shot and shot.cam
@@ -341,7 +344,14 @@ local function aimCamera(dtSim)
   if c.follow then eye.y = eye.y + pos.y end
   eye.z = eye.z + groundZ(eye)
   -- a slightly late, eased aim looks like a human operator
-  run.aim = run.aim and run.aim + (pos - run.aim) * (1 - math.exp(-dtSim / 0.05)) or vec3(pos)
+  -- (exact for a steadily moving car, so uneven frame times do not make the aim wobble)
+  if not run.aim then
+    run.aim = vec3(pos)
+  elseif dtSim > 1e-6 then
+    local lag = (pos - run.aimed) * (AIM_LAG / dtSim)
+    run.aim = pos - lag + (run.aim - run.aimed + lag) * math.exp(-dtSim / AIM_LAG)
+  end
+  run.aimed = vec3(pos)
   local fov = c.fov
   if c.frame then -- zoom so that c.frame metres fill the picture height
     fov = clamp(math.deg(2 * math.atan(c.frame / 2 / eye:distance(run.aim))), c.minFov or 12, c.maxFov or 70)
@@ -392,6 +402,41 @@ local function tow()
   v:applyClusterVelocityScaleAdd(v:getRefNodeId(), 1, dv.x, dv.y, 0)
 end
 
+-- Save frames at exact, even moments. The simulation is slowed so that a step ends on the moment the
+-- frame is due, then all but stopped while the picture is taken; uneven spacing looks like shaking.
+local function captureFrame(cap, dtReal)
+  local slow = run.shot.slow or 1
+  local full = cap.rate * RUN_FACTOR * slow / cap.fps
+  run.dtReal = run.dtReal and run.dtReal * 0.8 + math.min(dtReal, 0.1) * 0.2 or 0.03
+  if run.holdFrames > 0 then -- let the new camera settle before saving frames
+    run.holdFrames = run.holdFrames - 1
+    run.nextFrameT = run.t
+    return
+  end
+  if run.frozen then
+    run.frozen = run.frozen + 1
+    if run.frozen == 2 then
+      require('screenshot').createScreenshotTracked({
+        filename = string.format('moviestunts/frames/%s_%04d', cap.name, run.frame), writeJPG = true, superSampling = cap.superSampling or 1 })
+      table.insert(run.frameTimes, run.t)
+      run.frame = run.frame + 1
+    elseif run.frozen >= 4 and run.clock - run.lastSave >= 1 / cap.rate then -- the picture is taken
+      run.lastSave = run.clock
+      run.frozen = nil
+      run.nextFrameT = run.nextFrameT + slow / cap.fps
+      be:setSimulationTimeScale(full)
+    end
+    return
+  end
+  local left = run.nextFrameT - run.t
+  if left <= 0.0006 then
+    run.frozen = 0
+    be:setSimulationTimeScale(STOPPED)
+  else
+    be:setSimulationTimeScale(math.min(full, math.max(left / run.dtReal * 0.8, 0.02)))
+  end
+end
+
 function M.onUpdate(dtReal, dtSim)
   if not run or run.phase == 'done' then return end
   run.clock = run.clock + dtReal
@@ -424,15 +469,7 @@ function M.onUpdate(dtReal, dtSim)
       if not nextShot() then return finish() end
       shot = run.shot
     end
-    if run.holdFrames > 0 then -- let the new camera settle before saving frames
-      run.holdFrames = run.holdFrames - 1
-      run.nextFrameT = run.t
-    elseif run.t >= run.nextFrameT then
-      require('screenshot').createScreenshotTracked({
-        filename = string.format('moviestunts/frames/%s_%04d', cap.name, run.frame), writeJPG = true, superSampling = cap.superSampling or 1 })
-      run.frame = run.frame + 1
-      run.nextFrameT = run.nextFrameT + (shot.slow or 1) / cap.fps
-    end
+    captureFrame(cap, dtReal)
   end
   if run.t >= run.cfg.time then finish() end
 end
