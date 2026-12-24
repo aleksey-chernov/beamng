@@ -1,0 +1,8 @@
+{
+  "level": "johnson_valley",
+  "site": {"x": 1406.8, "y": -526, "heading": -177.7},
+  "runUp": 80,
+  "time": 8.5,
+  "ramp": {"climb": 50, "twist": 20, "overlap": 20, "pitch": 28, "roll": 90, "power": 2, "halfWidth": 1.9, "hcg": 1.05, "timber": 1.6, "clearRight": 14},
+  "speeds": {"citybus": 39.5}
+}

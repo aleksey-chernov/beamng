@@ -4,7 +4,8 @@ from bng import call, lua
 
 ROOT = pathlib.Path(__file__).parent.parent
 CARS = ROOT / "stunts/cars.json"
-STUNT = ROOT / "stunts/corkscrew/stunt.json"
+NAME = os.environ.get("STUNT", "corkscrew")  # a folder in stunts/
+STUNT = ROOT / "stunts" / NAME / "stunt.json"
 WORK = pathlib.Path(os.environ["LOCALAPPDATA"]) / "BeamNG/BeamNG.drive/current/moviestunts"
 EXT = "extensions.moviestunts_corkscrew"
 

@@ -7,6 +7,7 @@ Famous film car stunts, rebuilt as scripts and run on BeamNG's soft-body physics
 | Stunt | Film | Status |
 |---|---|---|
 | Corkscrew jump | The Man with the Golden Gun (1974) | Five cars do a full 360° roll off a wooden ramp on a desert highway |
+| Bus corkscrew | (our own) | A 12 m city bus does a full roll off a ramp with a 13 m high lip, at 142 km/h |
 
 ## Requirements
 
@@ -38,6 +39,13 @@ py -3.12 tools/trailer.py edit         # or: edit 1_moonhawk 2_covet, for a shor
 py -3.12 tools/trailer.py restore      # only if a shoot was interrupted: puts your graphics settings back
 ```
 
+For the bus, set `STUNT` first; the result is `out/bus.mp4`:
+
+```powershell
+$env:STUNT = "bus"
+py -3.12 tools/trailer.py shoot; py -3.12 tools/trailer.py edit
+```
+
 Speeds are tuned at the slow motion used for filming (`rate` / `fps` in `trailer.json`). Flights
 differ slightly at other rates, so retune after changing it, and expect some misses with `--live`.
 
@@ -57,6 +65,8 @@ That call drops the connection, so an error from it is expected.
 ## How it works
 
 - `stunts/corkscrew/stunt.json`: location, ramp shape, launch speed per car.
+- `stunts/bus/`: the same for the bus. Heavy vehicles need `overlap` in the ramp: the deck keeps curving
+  upward while it twists, which presses them onto it. Without that the bus managed only half a roll.
 - `stunts/corkscrew/trailer.json`: cameras, the cut list for each jump, and titles.
 - `stunts/cars.json`: which game vehicles are used. Run `tools/measure_cars.py` after adding one.
 - `mod/`: the BeamNG mod. It builds the ramp, launches each car and records the flight.

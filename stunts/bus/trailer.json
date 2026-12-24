@@ -1,0 +1,22 @@
+{
+  "fps": 30,
+  "superSampling": 6,
+  "rate": 5,
+  "title": ["BUS.", "TWELVE METRES.  ONE RAMP.  ONE FULL ROLL."],
+  "end": "SIMULATED IN BEAMNG.DRIVE",
+  "cameras": {
+    "crane":     {"eye": [-17, -30, 1.2], "to": [-15, 4, 11], "look": [0, 34, 5], "duration": 4, "fov": 52},
+    "roadside":  {"eye": [-6, -28, 0.7], "frame": 9, "minFov": 14, "maxFov": 70},
+    "wheel":     {"mount": [-2.6, -7.5, 0.4], "aim": [-1.2, 8, 0.6], "fov": 72},
+    "rampfoot":  {"eye": [7, -8, 0.8], "frame": 11, "minFov": 16, "maxFov": 65},
+    "underlip":  {"eye": [19, 82, 1.0], "frame": 23, "minFov": 34, "maxFov": 85},
+    "telephoto": {"eye": [85, 100, 4], "frame": 18, "minFov": 8, "maxFov": 40},
+    "landing":   {"eye": [-9, 186, 1.2], "frame": 11, "minFov": 14, "maxFov": 72}
+  },
+  "takes": [
+    {"name": "bus_intro", "car": "citybus", "speed": 0, "cuts": [["crane", {"untilT": 4}]]},
+    {"name": "bus_jump", "car": "citybus", "label": "CITY BUS",
+     "cuts": [["roadside", {"untilY": -34}], ["wheel", {"untilY": -4}], ["rampfoot", {"untilY": 26}], ["underlip", {"untilY": 84, "slow": 0.4}],
+              ["telephoto", {"untilY": 122, "slow": 0.5}], ["landing", {"untilY": 200, "untilT": 10.5, "slow": 0.9}]]}
+  ]
+}

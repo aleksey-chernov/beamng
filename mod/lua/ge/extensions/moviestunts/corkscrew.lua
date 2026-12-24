@@ -42,10 +42,13 @@ end
 -- its own CG instead of being thrown sideways.
 local function rampStations(p)
   local out, cg, s = {}, vec3(0, 0, p.hcg), 0
-  local total = p.climb + p.twist
+  -- overlap: metres of twist done while the ramp still curves upward, which keeps a heavy vehicle
+  -- pressed onto the deck
+  local flat = p.climb - (p.overlap or 0)
+  local total = flat + p.twist
   while true do
     local pitch = math.rad(p.pitch) * smooth(s / p.climb)
-    local roll = math.rad(p.roll) * clamp((s - p.climb) / p.twist, 0, 1) ^ p.power
+    local roll = math.rad(p.roll) * clamp((s - flat) / p.twist, 0, 1) ^ p.power
     local _, up, right = axes(pitch, roll)
     local c = cg - up * p.hcg
     out[#out + 1] = { l = c - right * p.halfWidth, r = c + right * p.halfWidth, up = up }
@@ -104,7 +107,7 @@ end
 
 -- Cars drive on a smooth, single-sided deck (a second face below it would trap wheels). The boards, 1 cm proud of it, and the frame are visual only,
 -- so board edges cannot disturb the physics.
-local function buildDeckAndFrame(st)
+local function buildDeckAndFrame(st, thick)
   math.randomseed(7)
   local deck, boards, frame = newPart('moviestunts_wood_dark'), newPart('moviestunts_wood'), newPart('moviestunts_wood')
   local clearance = math.huge
@@ -129,25 +132,25 @@ local function buildDeckAndFrame(st)
     face(boards, p2, p3, p3 - d, p2 - d, across, g)
   end
   local prev
-  local every = 9
+  local every = math.floor(9 * thick + 0.5)
   for i = 1, #st, every do
     if #st - i < every then i = #st - 1 end
     local c = st[i]
     local cur = { l = c.l - c.up * 0.12, r = c.r - c.up * 0.12 }
     cur.gl = vec3(cur.l.x, cur.l.y, groundZ(cur.l) - 0.3)
     cur.gr = vec3(cur.r.x, cur.r.y, groundZ(cur.r) - 0.3)
-    timber(frame, cur.l, cur.r, 0.12)
-    for _, k in ipairs({ 'l', 'r' }) do timber(frame, cur['g' .. k], cur[k], 0.14) end
+    timber(frame, cur.l, cur.r, 0.12 * thick)
+    for _, k in ipairs({ 'l', 'r' }) do timber(frame, cur['g' .. k], cur[k], 0.14 * thick) end
     if math.min(cur.l.z - cur.gl.z, cur.r.z - cur.gr.z) > 0.9 then
-      timber(frame, cur.gl + vec3(0, 0, 0.4), cur.r - vec3(0, 0, 0.1), 0.08)
-      timber(frame, cur.gr + vec3(0, 0, 0.4), cur.l - vec3(0, 0, 0.1), 0.08)
+      timber(frame, cur.gl + vec3(0, 0, 0.4), cur.r - vec3(0, 0, 0.1), 0.08 * thick)
+      timber(frame, cur.gr + vec3(0, 0, 0.4), cur.l - vec3(0, 0, 0.1), 0.08 * thick)
     end
     if prev then
       for _, k in ipairs({ 'l', 'r' }) do
-        timber(frame, prev[k], cur[k], 0.12)
+        timber(frame, prev[k], cur[k], 0.12 * thick)
         if cur[k].z - cur['g' .. k].z > 0.9 or prev[k].z - prev['g' .. k].z > 0.9 then
-          timber(frame, prev['g' .. k] + vec3(0, 0, 0.4), cur[k] - vec3(0, 0, 0.1), 0.08)
-          timber(frame, cur['g' .. k] + vec3(0, 0, 0.4), prev[k] - vec3(0, 0, 0.1), 0.08)
+          timber(frame, prev['g' .. k] + vec3(0, 0, 0.4), cur[k] - vec3(0, 0, 0.1), 0.08 * thick)
+          timber(frame, cur['g' .. k] + vec3(0, 0, 0.4), prev[k] - vec3(0, 0, 0.1), 0.08 * thick)
         end
       end
     end
@@ -162,13 +165,13 @@ local function buildDeckAndFrame(st)
 end
 
 -- Remove bushes a car would hit. In memory only: reloading the level brings them back.
-local function clearPath()
+local function clearPath(cfg)
   local forest = core_forest.getForestObject()
   if not forest then return end
   local data = forest:getData()
   for _, item in ipairs(data:getItems()) do
     local p = toLocal(item:getPosition())
-    if math.abs(p.x) < 6 and p.y > -75 and p.y < 125 then data:removeItem(item) end
+    if p.x > -6 and p.x < (cfg.ramp.clearRight or 6) and p.y > -cfg.runUp - 20 and p.y < (cfg.ramp.climb + cfg.ramp.twist) * 5.2 then data:removeItem(item) end
   end
 end
 
@@ -185,11 +188,11 @@ local function ensureRamp(cfg)
   if ramp and ramp.key == key then return end
   removeRamp()
   loadJsonMaterialsFile('/art/moviestunts/main.materials.json')
-  clearPath()
+  clearPath(cfg)
   ramp = { key = key, meshes = {} }
   local stations, lip = rampStations(cfg.ramp)
   ramp.lip = lip
-  ramp.clearance = buildDeckAndFrame(stations)
+  ramp.clearance = buildDeckAndFrame(stations, cfg.ramp.timber or 1)
 end
 
 local function rollOf(fwd, up)
@@ -236,7 +239,7 @@ function M.onCg(vid, dx, dy, dz)
   run.cgHeight = p.z + dz - core_terrain.getTerrainHeight(p)
 end
 
--- cfg: { site = {x, y, heading}, ramp = {...}, car = {model, config, refOffsetX}, speed, runUp, time, capture }
+-- cfg: { site = {x, y, heading}, ramp = {...}, car = {model, config, refOffsetX, yaw = degrees to straighten a model that spawns crooked}, speed, runUp, time, capture }
 -- timeScale: flights differ slightly between normal speed and slow motion, so tune at filming speed.
 -- capture: { name, fps, rate = frames saved per real second, shots = { { cam = {...}, untilY, untilT, slow } } }; shots are cut together in one take.
 function M.start(cfg)
@@ -249,7 +252,8 @@ function M.start(cfg)
   local start = vec3(cfg.car.refOffsetX or 0, -cfg.runUp, 0)
   start.z = groundZ(start) + 0.5
   local v = core_vehicles.spawnNewVehicle(cfg.car.model, {
-    config = cfg.car.config, pos = toWorld(start), rot = site.rot, autoEnterVehicle = false,
+    config = cfg.car.config, pos = toWorld(start), 
+    rot = quatFromAxisAngle(vec3(0, 0, 1), math.rad(cfg.car.yaw or 0)) * site.rot, autoEnterVehicle = false,
   })
   run.vid = v:getId()
   giveCamera()

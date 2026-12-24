@@ -5,5 +5,6 @@
   "burnside": {"model": "burnside", "config": "vehicles/burnside/4door_early_3M.pc", "refOffsetX": 0.651},
   "pickup": {"model": "pickup", "config": "vehicles/pickup/d15_4wd_M.pc", "refOffsetX": 0.56},
   "van": {"model": "van", "config": "vehicles/van/h15_vanster.pc", "refOffsetX": 0.558},
-  "wigeon": {"model": "wigeon", "config": "vehicles/wigeon/base.pc", "refOffsetX": 0.402}
+  "wigeon": {"model": "wigeon", "config": "vehicles/wigeon/base.pc", "refOffsetX": 0.402},
+  "citybus": {"model": "citybus", "config": "vehicles/citybus/city.pc", "refOffsetX": 0.49, "yaw": 4.6}
 }

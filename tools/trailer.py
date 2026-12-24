@@ -1,16 +1,17 @@
 """Shoot and edit the multi-camera trailer described in stunts/corkscrew/trailer.json.
+Set the environment variable STUNT to another folder in stunts/ (e.g. bus) to film that one, into out/bus.mp4.
 Usage: trailer.py shoot [take ...]   film takes (all by default); every cut in a take is one continuous jump
        trailer.py edit               grade, title, score and join the takes into out/trailer.mp4
        trailer.py edit take ...      only these takes, into out/test.mp4
        trailer.py restore            undo the graphics changes of an interrupted shoot"""
 import json, subprocess, sys, time, wave
 from concurrent.futures import ThreadPoolExecutor
-from run_stunt import ROOT, WORK, describe, load_stunt, prepare, run_car, verdict
+from run_stunt import NAME, ROOT, WORK, describe, load_stunt, prepare, run_car, verdict
 from bng import call, lua
 
-T = json.loads((ROOT / "stunts/corkscrew/trailer.json").read_text(encoding="utf-8"))
+T = json.loads((ROOT / "stunts" / NAME / "trailer.json").read_text(encoding="utf-8"))
 FPS, FRAMES, OUT = T["fps"], WORK / "frames", ROOT / "out"
-BUILD = OUT / "trailer"
+BUILD = OUT / ("trailer" if NAME == "corkscrew" else NAME)
 W, H = 1920, 804
 FONT = "C\\:/Windows/Fonts/bahnschrift.ttf"
 
@@ -105,7 +106,7 @@ GRADE = (f"crop=iw:trunc(iw*{H}/{W}/2)*2,scale={W}:{H}:flags=lanczos,eq=contrast
 
 def grade(take, res):
     vf, n = GRADE, res["frames"]
-    if take["name"] == "intro":
+    if take.get("speed") == 0:  # the title shot
         vf += "," + text(T["title"][0], 150, "h*0.34", 0.7, n / FPS - 0.2) + "," + text(T["title"][1], 38, "h*0.56", 1.3, n / FPS - 0.2)
         vf += ",fade=t=in:d=0.6"
     else:
@@ -146,13 +147,13 @@ def score(takes, total):
         cuts = [c["frame"] / FPS for c in res["cuts"]]
         for c in cuts[1:]:
             add(off + c, kick, 0.35)
-        if take["name"] == "intro":
+        if take.get("speed") == 0:  # the title shot
             add(0.7, boom, 0.6)
             continue
         s, d = res["samples"], res["frames"] / FPS
         lift = off + frame_at(res, take, next(p["t"] for p in s if p["y"] > res["lip"]["y"])) / FPS
         off_dmg = next(p["damage"] for p in s if p["y"] > res["lip"]["y"] + 1.6)
-        land = off + frame_at(res, take, next(p["t"] for p in s if p["y"] > 40 and p["damage"] > off_dmg + 50)) / FPS
+        land = off + frame_at(res, take, next(p["t"] for p in s if p["y"] > res["lip"]["y"] + 10 and p["damage"] > off_dmg + 50)) / FPS
         a, b = int(off * sr), int(lift * sr)
         n = max(b - a, 1); u = np.arange(n) / sr
         phase = 2 * np.pi * np.cumsum(np.linspace(62, 96, n)) / sr
@@ -173,7 +174,7 @@ def score(takes, total):
 
 def edit(names):
     takes, off = [], 0.0
-    target = OUT / ("test.mp4" if names else "trailer.mp4")
+    target = OUT / ("test.mp4" if names else "trailer.mp4" if NAME == "corkscrew" else f"{NAME}.mp4")
     for take in T["takes"]:
         if names and take["name"] not in names:
             continue
@@ -191,7 +192,7 @@ def edit(names):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-i", str(BUILD / "list.txt"), "-i", str(BUILD / "score.wav"),
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(target)], check=True)
     for _, t, r in takes:
-        if t["name"] != "intro" and not t.get("crash") and verdict(r["samples"]) != ("LANDED", t.get("turns", 1)):
+        if t.get("speed") != 0 and not t.get("crash") and verdict(r["samples"]) != ("LANDED", t.get("turns", 1)):
             print("warning:", t["name"], "did not land the planned number of rolls")
     print(f"{target}  {off + end:.1f} s")
 

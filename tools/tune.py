@@ -4,7 +4,7 @@
 import sys
 from run_stunt import describe, load_stunt, prepare, run_car
 args = [a for a in sys.argv[1:] if a != "--live"]
-scale = 1 if "--live" in sys.argv else 5 / 30
+scale = 1 if "--live" in sys.argv else 10 / 30  # filming runs at rate 5 x RUN_FACTOR 2, over 30 fps
 stunt = load_stunt()
 prepare()
 for a in args or stunt["speeds"]:
