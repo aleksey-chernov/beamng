@@ -1,0 +1,7 @@
+{
+  "moviestunts_ramp": {
+    "name": "moviestunts_ramp", "mapTo": "moviestunts_ramp", "class": "Material", "version": 1.5,
+    "Stages": [{"baseColorFactor": [0.42, 0.22, 0.09, 1], "roughnessFactor": 0.85, "metallicFactor": 0}, {}, {}, {}],
+    "doubleSided": true, "groundType": "ASPHALT", "translucentBlendOp": "None"
+  }
+}

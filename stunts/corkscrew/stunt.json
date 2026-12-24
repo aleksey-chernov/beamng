@@ -1,0 +1,14 @@
+{
+  "car": "moonhawk", "config": "vehicles/moonhawk/v8m.pc",
+  "refOffsetX": 0.77, "hcg": 0.55, "time": 5.5,
+  "lanes": [{
+    "speed": 25,
+    "takeoff": {"climb": 14, "twist": 7, "pitch": 16, "roll": 60, "power": 2, "halfWidth": 1.3},
+    "landing": {"y": 46, "z": 1.9, "dx": 2.1, "pitch": 10, "roll": 15, "twist": 8, "power": 1, "flare": 10, "halfWidth": 2.6}
+  }],
+  "shots": {
+    "side":  {"eye": [30, 34, 2.2], "fov": 20},
+    "front": {"eye": [9, 74, 2.0], "fov": 34},
+    "chase": {"eye": [-3.5, -10, 4.5], "follow": true, "fov": 60}
+  }
+}
