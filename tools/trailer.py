@@ -1,6 +1,8 @@
 """Shoot and edit the multi-camera trailer described in stunts/corkscrew/trailer.json.
 Usage: trailer.py shoot [take ...]   film takes (all by default); every cut in a take is one continuous jump
-       trailer.py edit               grade, title, score and join the takes into out/trailer.mp4"""
+       trailer.py edit               grade, title, score and join the takes into out/trailer.mp4
+       trailer.py edit take ...      only these takes, into out/test.mp4
+       trailer.py restore            undo the graphics changes of an interrupted shoot"""
 import json, subprocess, sys, time, wave
 from concurrent.futures import ThreadPoolExecutor
 from run_stunt import ROOT, WORK, describe, load_stunt, prepare, run_car, verdict
@@ -19,9 +21,10 @@ QUALITY = {"GraphicOverallQuality": "Ultra", "GraphicMeshQuality": "Ultra", "Gra
            "PostFXSSAOGeneralQuality": "High", "PostFXSSREnabled": True, "PostFXSSRQuality": "High"}
 SAVED = OUT / "graphics_before_filming.json"
 
-def read_graphics():
+def read_graphics():  # getValues() can be stale, so each value is read live
     return json.loads(lua('local r = {} for k, v in pairs(settings.impl.getValues()) do '
-                          'if k:find("^Graphic") or k:find("^PostFX") then r[k] = v end end return jsonEncode(r)'))
+                          'if k:find("^Graphic") or k:find("^PostFX") then '
+                          'local live = settings.getValue(k) if live == nil then live = v end r[k] = live end end return jsonEncode(r)'))
 
 def set_graphics(values):
     (WORK / "graphics.json").write_text(json.dumps(values))
@@ -45,8 +48,12 @@ def film_quality(on):
     elif SAVED.exists():
         before = json.loads(SAVED.read_text())
         set_graphics(before)
-        now = read_graphics()
-        wrong = [k for k in QUALITY if now.get(k) != before.get(k)]
+        for _ in range(10):  # the game applies them over a few seconds
+            now = read_graphics()
+            wrong = [k for k in QUALITY if now.get(k) != before.get(k)]
+            if not wrong:
+                break
+            time.sleep(1.5)
         if wrong:
             print("not restored:", wrong, "- originals kept in", SAVED)
         else:
@@ -70,6 +77,10 @@ def shoot(names):
             res = run_car(take["car"], stunt, take.get("speed"), timeout=200,
                           capture={"name": name, "fps": FPS, "rate": T["rate"], "shots": shots, "superSampling": T.get("superSampling", 1)})
             (BUILD / f"{name}.json").write_text(json.dumps(res))
+            time.sleep(1.5)  # the last frames are still being written
+            lost = res["frames"] - len(list(FRAMES.glob(f"{name}_*.jpg")))
+            if lost > 1:
+                print(f"warning: {name} lost {lost} frames; lower superSampling or rate in trailer.json")
             print(f"{name}: {res['frames']} frames", describe(res) if take.get("speed") != 0 else "", flush=True)
     finally:
         call("toggle_ui", show=True)
@@ -156,9 +167,12 @@ def score(takes, total):
         f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr)
         f.writeframes((mix * 32767).astype("<i2").tobytes())
 
-def edit():
+def edit(names):
     takes, off = [], 0.0
+    target = OUT / ("test.mp4" if names else "trailer.mp4")
     for take in T["takes"]:
+        if names and take["name"] not in names:
+            continue
         res = json.loads((BUILD / f"{take['name']}.json").read_text())
         takes.append((off, take, res))
         off += res["frames"] / FPS
@@ -171,14 +185,14 @@ def edit():
     score(takes, off + end)
     (BUILD / "list.txt").write_text("".join(f"file '{t['name']}.mp4'\n" for _, t, _ in takes) + "file 'end.mp4'\n")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-i", str(BUILD / "list.txt"), "-i", str(BUILD / "score.wav"),
-                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(OUT / "trailer.mp4")], check=True)
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(target)], check=True)
     for _, t, r in takes:
         if t["name"] != "intro" and verdict(r["samples"])[1] != t.get("turns", 1):
             print("warning:", t["name"], "did not finish with the planned number of rolls")
-    print(f"out/trailer.mp4  {off + end:.1f} s")
+    print(f"{target}  {off + end:.1f} s")
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["shoot"]: shoot(sys.argv[2:])
-    elif sys.argv[1:] == ["edit"]: edit()
+    elif sys.argv[1:2] == ["edit"]: edit(sys.argv[2:])
     elif sys.argv[1:] == ["restore"]: film_quality(False)
     else: sys.exit(__doc__)

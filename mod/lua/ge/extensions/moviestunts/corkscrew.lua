@@ -204,77 +204,16 @@ local function giveCamera()
   if v then be:enterVehicle(0, v) end
 end
 
--- Driver's hands: a mesh that follows the live transform of the steering wheel.
--- wheel (from stunts/cars.json): { radius, z, axis } of the rim centreline in the wheel's own
--- frame, where z is the distance along the steering axis ('z' unless axis says 'y').
-local GRIP_ANGLE = 52 -- degrees either side of the top of the wheel
-
+-- The steering wheel, which the interior cameras are placed from.
 local function wheelProp()
   local v = run and getObjectByID(run.vid)
   local data = v and core_vehicle_manager.getVehicleData(run.vid)
   for i, p in pairs(data and data.vdata.props or {}) do
-    if p.func == 'steering' and p.mesh and v:getProp(p.pid or i) then return v:getProp(p.pid or i), p.mesh end
+    if p.func == 'steering' and p.mesh and v:getProp(p.pid or i) then return v:getProp(p.pid or i) end
   end
-end
-
-local function placeHands()
-  if not run or not run.hands then return end
-  local v = getObjectByID(run.vid)
-  if not v then return end
-  local m = run.wheelProp:getLiveTransformWorld() -- despite the name, relative to the car's position
-  local x, y, z, p = vec3(m:getColumn(0)), vec3(m:getColumn(1)), vec3(m:getColumn(2)), vec3(m:getColumn(3)) + vec3(v:getPosition())
-  x:normalize(); y:normalize(); z:normalize()
-  if not run.handsBuilt then
-    run.handsBuilt = true
-    local up = vec3(v:getDirectionVectorUp())
-    -- e1, e2 span the rim and e3 is the steering axis, in the wheel's own frame (w1, w2, w3 in the world)
-    local e1, e2, e3, w1, w2, w3 = vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), x, y, z
-    if run.cfg.car.wheel.axis == 'y' then e1, e2, e3, w1, w2, w3 = e3, e1, e2, z, x, y end
-    local top = math.atan2(up:dot(w2), up:dot(w1)) -- where the top of the wheel is
-    local face = w3:dot(vec3(v:getDirectionVector())) < 0 and 1 or -1 -- some wheels are modelled facing away
-    local wheel, src = run.cfg.car.wheel, jsonReadFile('/art/moviestunts/hands.json')
-    local parts = {}
-    for name, g in pairs(src) do
-      for _, side in ipairs({ 1, -1 }) do
-        local a = top + math.rad(GRIP_ANGLE) * side
-        local r, t = e1 * math.cos(a) + e2 * math.sin(a), (e1 * math.sin(a) - e2 * math.cos(a)) * side
-        local part = { verts = {}, normals = {}, uvs = { { u = 0, v = 0 } }, faces = {}, material = 'moviestunts_' .. name }
-        for k = 1, #g.verts, 3 do
-          local w = r * (wheel.radius + g.verts[k + 1]) + t * g.verts[k] + e3 * (wheel.z + face * g.verts[k + 2])
-          local n = r * g.normals[k + 1] + t * g.normals[k] + e3 * (face * g.normals[k + 2])
-          part.verts[#part.verts + 1] = { x = w.x, y = w.y, z = w.z }
-          part.normals[#part.normals + 1] = { x = n.x, y = n.y, z = n.z }
-        end
-        for k = 1, #g.faces, 3 do
-          local i, j, l = g.faces[k], g.faces[k + 1], g.faces[k + 2]
-          local function V(q) return vec3(part.verts[q + 1].x, part.verts[q + 1].y, part.verts[q + 1].z) end
-          local n = part.normals[i + 1]
-          -- this mesh class wants the winding normal to point away from the visible side
-          if (V(j) - V(i)):cross(V(l) - V(i)):dot(vec3(n.x, n.y, n.z)) > 0 then j, l = l, j end
-          for _, q in ipairs({ i, j, l }) do part.faces[#part.faces + 1] = { v = q, n = q, u = 0 } end
-        end
-        parts[#parts + 1] = part
-      end
-    end
-    run.hands:createMesh({ parts })
-  end
-  local q = m:toQuatF()
-  run.hands:setPosRot(p.x, p.y, p.z, q.x, q.y, q.z, q.w)
-end
-
-local function addHands()
-  local prop, mesh = wheelProp()
-  run.wheelMesh = mesh
-  if not prop or not run.cfg.car.wheel then return end
-  run.wheelProp = prop
-  run.hands = createObject('ProceduralMesh')
-  run.hands:registerObject('moviestunts_hands')
-  run.hands.canSave = false
-  scenetree.MissionGroup:addObject(run.hands.obj)
 end
 
 local function removeCar()
-  if run and run.hands then run.hands:delete(); run.hands = nil end
   local v = run and run.vid and getObjectByID(run.vid)
   if v then v:delete() end
 end
@@ -297,7 +236,7 @@ function M.onCg(vid, dx, dy, dz)
   run.cgHeight = p.z + dz - core_terrain.getTerrainHeight(p)
 end
 
--- cfg: { site = {x, y, heading}, ramp = {...}, car = {model, config, refOffsetX, wheel}, speed, runUp, time, capture }
+-- cfg: { site = {x, y, heading}, ramp = {...}, car = {model, config, refOffsetX}, speed, runUp, time, capture }
 -- timeScale: flights differ slightly between normal speed and slow motion, so tune at filming speed.
 -- capture: { name, fps, rate = frames saved per real second, shots = { { cam = {...}, untilY, untilT, slow } } }; shots are cut together in one take.
 function M.start(cfg)
@@ -342,7 +281,7 @@ end
 local function finish()
   be:setSimulationTimeScale(1)
   if run.cfg.capture then giveCamera() end
-  jsonWriteFile('moviestunts/result.json', { cg = run.cg, cgHeight = run.cgHeight, wheelMesh = run.wheelMesh, frames = run.frame, cuts = run.cuts,
+  jsonWriteFile('moviestunts/result.json', { cg = run.cg, cgHeight = run.cgHeight, frames = run.frame, cuts = run.cuts,
     lip = { y = ramp.lip.y, z = ramp.lip.z }, clearance = ramp.clearance, samples = run.samples }, false)
   run.phase = 'done'
 end
@@ -357,11 +296,23 @@ local function setPose(eye, look, fov, roll)
 end
 
 -- Camera kinds: view (a game camera such as 'driver'), mount (fixed to the car),
+-- wheelMount (fixed to the car, placed from the steering wheel),
 -- to (a move from eye to to), otherwise a tripod (or follow) that tracks the car.
 local function aimCamera(dtSim)
   local shot = run.shot
   local c = shot and shot.cam
   if not c or c.view or not run.pos then return end
+  if c.wheelMount then -- offsets in metres (right, forward, up) from the steering wheel's hub
+    local v, prop = getObjectByID(run.vid), wheelProp()
+    local f, u = vec3(v:getDirectionVector()), vec3(v:getDirectionVectorUp())
+    local r = f:cross(u)
+    -- despite its name, the live transform is relative to the car's position
+    local hub = vec3(v:getPosition()) + vec3(prop:getLiveTransformWorld():getColumn(3))
+    local function at(o) return hub + r * o[1] + f * o[2] + u * o[3] end
+    local eye, look = at(c.wheelMount), at(c.aim)
+    local dir = dirToLocal(look - eye); dir:normalize()
+    return setPose(toLocal(eye), toLocal(look), c.fov, math.deg(rollOf(dir, dirToLocal(u))))
+  end
   if c.mount then
     local v = getObjectByID(run.vid)
     local f, u = dirToLocal(vec3(v:getDirectionVector())), dirToLocal(vec3(v:getDirectionVectorUp()))
@@ -431,7 +382,6 @@ function M.onUpdate(dtReal, dtSim)
     end
     if run.clock > 3 then
       local v = getObjectByID(run.vid)
-      addHands()
       be:setSimulationTimeScale(run.cfg.timeScale or 1)
       if cap then nextShot() end
       v:queueLuaCommand("input.event('parkingbrake', 0, 2); input.event('steering', 0, 2)")
@@ -464,8 +414,6 @@ function M.onUpdate(dtReal, dtSim)
   end
   if run.t >= run.cfg.time then finish() end
 end
-
-function M.onPreRender() placeHands() end
 
 function M.status()
   return run and string.format('%s t=%.2f frame=%d', run.phase, run.t, run.frame) or 'idle'
