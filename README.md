@@ -69,4 +69,7 @@ Bushes in the driving path are removed in memory only; reloading the level bring
 Each car is held at its speed and on the centreline until 5 m before the ramp, as if by a tow
 cable. After that nothing pushes or steers it: the roll comes only from the shape of the ramp.
 
+The trailer ends with a deliberate crash (`"crash": true` in `trailer.json`): at 29 m/s the car rolls
+too far to land. A clean double roll was tried at several speeds and did not land repeatably.
+
 Each jump in the trailer is one continuous take; the cameras are switched while it happens.

@@ -31,7 +31,7 @@
      "cuts": [["chase", {"untilY": 10}], ["topdown", {"untilY": 52, "slow": 0.45}], ["landing", {"untilY": 86}]]},
     {"name": "5_van", "car": "van", "label": "GAVRIL H-SERIES",
      "cuts": [["roadside", {"untilY": -8}], ["rampfoot", {"untilY": 17}], ["nose", {"untilY": 40, "slow": 0.4}], ["telephoto", {"untilY": 88, "slow": 0.7}]]},
-    {"name": "6_double", "car": "moonhawk", "speed": 28, "turns": 2, "label": "DOUBLE CORKSCREW",
-     "cuts": [["chase", {"untilY": 8}], ["underlip", {"untilY": 42, "slow": 0.3}], ["shoulder", {"untilY": 53, "slow": 0.5}], ["landing", {"untilY": 92, "slow": 0.6}]]}
+    {"name": "6_toofast", "car": "covet", "speed": 29, "crash": true, "label": "TOO FAST",
+     "cuts": [["chase", {"untilY": 8}], ["underlip", {"untilY": 42, "slow": 0.3}], ["shoulder", {"untilY": 53, "slow": 0.5}], ["landing", {"untilY": 94, "slow": 0.6}]]}
   ]
 }

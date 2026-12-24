@@ -84,7 +84,7 @@ def shoot(names):
                 if lost > 1:
                     print(f"warning: {name} lost {lost} frames; lower superSampling or rate in trailer.json")
                 print(f"{name}: {res['frames']} frames", describe(res) if take.get("speed") != 0 else "", flush=True)
-                if take.get("speed") == 0 or verdict(res["samples"]) == ("LANDED", take.get("turns", 1)):
+                if take.get("speed") == 0 or take.get("crash") or verdict(res["samples"]) == ("LANDED", take.get("turns", 1)):
                     break
     finally:
         call("toggle_ui", show=True)
@@ -112,7 +112,7 @@ def grade(take, res):
         kmh = round(max(s["vy"] for s in res["samples"] if s["y"] < 0) * 3.6)
         vf += "," + text(take["label"], 46, "h-125", 0.25, 2.6, x="90") + "," + text(f"{kmh} KM/H", 28, "h-70", 0.45, 2.6, x="92", color="0xFFB347")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(FRAMES / f"{take['name']}_%04d.jpg"),
-                    "-vf", vf, "-frames:v", str(n), "-c:v", "libx264", "-preset", "medium", "-threads", "4", "-crf", "17",
+                    "-vf", vf, "-frames:v", str(n), "-c:v", "libx264", "-preset", "medium", "-threads", "4", "-crf", "21",
                     str(BUILD / f"{take['name']}.mp4")], check=True)
 
 def score(takes, total):
@@ -191,8 +191,8 @@ def edit(names):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-i", str(BUILD / "list.txt"), "-i", str(BUILD / "score.wav"),
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(target)], check=True)
     for _, t, r in takes:
-        if t["name"] != "intro" and verdict(r["samples"])[1] != t.get("turns", 1):
-            print("warning:", t["name"], "did not finish with the planned number of rolls")
+        if t["name"] != "intro" and not t.get("crash") and verdict(r["samples"]) != ("LANDED", t.get("turns", 1)):
+            print("warning:", t["name"], "did not land the planned number of rolls")
     print(f"{target}  {off + end:.1f} s")
 
 if __name__ == "__main__":
