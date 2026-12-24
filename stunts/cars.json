@@ -1,0 +1,9 @@
+{
+  "moonhawk": {"model": "moonhawk", "config": "vehicles/moonhawk/v8m.pc", "refOffsetX": 0.77},
+  "covet": {"model": "covet", "config": "vehicles/covet/DXi_M.pc", "refOffsetX": 0.285},
+  "bolide": {"model": "bolide", "config": "vehicles/bolide/350.pc", "refOffsetX": 0.35},
+  "burnside": {"model": "burnside", "config": "vehicles/burnside/4door_early_3M.pc", "refOffsetX": 0.651},
+  "pickup": {"model": "pickup", "config": "vehicles/pickup/d15_4wd_M.pc", "refOffsetX": 0.56},
+  "van": {"model": "van", "config": "vehicles/van/h15_vanster.pc", "refOffsetX": 0.558},
+  "wigeon": {"model": "wigeon", "config": "vehicles/wigeon/base.pc", "refOffsetX": 0.402}
+}

@@ -6,12 +6,12 @@ Famous film car stunts, rebuilt as scripts and run on BeamNG's soft-body physics
 
 | Stunt | Film | Status |
 |---|---|---|
-| Corkscrew jump | The Man with the Golden Gun (1974) | Prototype: full 360° roll, lands on its wheels and drives on |
+| Corkscrew jump | The Man with the Golden Gun (1974) | Five cars do a full 360° roll off a wooden ramp on a desert highway |
 
 ## Requirements
 
 - BeamNG.drive 0.41 or later (it uses the MCP server built into the game)
-- Python 3.12 (standard library only)
+- Python 3.12, plus `numpy` for the trailer soundtrack
 - `ffmpeg` on the PATH, for filming
 
 ## Run it
@@ -20,15 +20,18 @@ Famous film car stunts, rebuilt as scripts and run on BeamNG's soft-body physics
 # Once: link the mod folder into BeamNG's user folder
 powershell -ExecutionPolicy Bypass -File tools/setup.ps1
 
-# Start the game from its install folder, on the flat grid map
-.\BeamNG.drive.exe -enablemcp -level smallgrid/info.json
+# Start the game from its install folder, on the desert map
+.\BeamNG.drive.exe -enablemcp -level johnson_valley/info.json
 
-# Film the stunt; clips go to out/
-py -3.12 tools/film.py            # all shots
-py -3.12 tools/film.py side       # one shot
+# Send all the cars over the ramp, one after another
+py -3.12 tools/tune.py                 # tuned speeds
+py -3.12 tools/tune.py van=30          # one car at 30 m/s
+
+# Shoot and edit the multi-camera trailer; the result is out/trailer.mp4
+py -3.12 -m pip install numpy          # once, for the soundtrack
+py -3.12 tools/trailer.py shoot        # or: shoot 2_covet
+py -3.12 tools/trailer.py edit
 ```
-
-`film.py` removes every vehicle currently in the level.
 
 `-enablemcp` turns on a saved game setting. While it is on, any program on the PC can run
 code inside the game. To turn it off again:
@@ -41,9 +44,16 @@ That call drops the connection, so an error from it is expected.
 
 ## How it works
 
-- `stunts/corkscrew/stunt.json`: car, launch speed, ramp shapes and camera positions.
-- `mod/`: the BeamNG mod. It generates both twisted ramps, launches the car and records the flight.
-- `tools/sweep_takeoff.py`, `tools/sweep_landing.py`: try several variants side by side in one run.
+- `stunts/corkscrew/stunt.json`: location, ramp shape, launch speed per car.
+- `stunts/corkscrew/trailer.json`: cameras, the cut list for each jump, and titles.
+- `stunts/cars.json`: which game vehicles are used. Run `tools/measure_cars.py` after adding one.
+- `mod/`: the BeamNG mod. It builds the ramp, launches each car and records the flight.
+- `tools/find_road.py`: finds straight, level road stretches on the loaded map.
 
-The car gets its launch speed directly instead of driving a run-up. After that nothing pushes
-or steers it: the roll comes only from the shape of the ramp.
+The ramp uses the game's own wood textures, so nothing from the game is copied into this repo.
+Bushes in the driving path are removed in memory only; reloading the level brings them back.
+
+Each car is held at its speed and on the centreline until 5 m before the ramp, as if by a tow
+cable. After that nothing pushes or steers it: the roll comes only from the shape of the ramp.
+
+Each jump in the trailer is one continuous take; the cameras are switched while it happens.

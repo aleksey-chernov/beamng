@@ -1,7 +1,17 @@
 {
-  "moviestunts_ramp": {
-    "name": "moviestunts_ramp", "mapTo": "moviestunts_ramp", "class": "Material", "version": 1.5,
-    "Stages": [{"baseColorFactor": [0.42, 0.22, 0.09, 1], "roughnessFactor": 0.85, "metallicFactor": 0}, {}, {}, {}],
-    "doubleSided": true, "groundType": "ASPHALT", "translucentBlendOp": "None"
+  "moviestunts_wood": {
+    "name": "moviestunts_wood", "mapTo": "moviestunts_wood", "class": "Material", "version": 1.5,
+    "Stages": [{
+      "baseColorMap": "/assets/materials/tileable/wood/ut_bld_wood_new/t_ut_bld_wood_new_b.color.png",
+      "normalMap": "/assets/materials/tileable/wood/ut_bld_wood_new/t_ut_bld_wood_new_nm.normal.png",
+      "roughnessMap": "/assets/materials/tileable/wood/ut_bld_wood_new/t_ut_bld_wood_new_r.data.png",
+      "ambientOcclusionMap": "/assets/materials/tileable/wood/ut_bld_wood_new/t_ut_bld_wood_new_ao.data.png"
+    }, {}, {}, {}],
+    "doubleSided": true, "groundType": "WOOD", "translucentBlendOp": "None"
+  },
+  "moviestunts_wood_dark": {
+    "name": "moviestunts_wood_dark", "mapTo": "moviestunts_wood_dark", "class": "Material", "version": 1.5,
+    "Stages": [{"baseColorFactor": [0.06, 0.04, 0.025, 1], "roughnessFactor": 0.95, "metallicFactor": 0}, {}, {}, {}],
+    "doubleSided": true, "groundType": "WOOD", "translucentBlendOp": "None"
   }
 }

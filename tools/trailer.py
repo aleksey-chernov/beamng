@@ -1,0 +1,141 @@
+"""Shoot and edit the multi-camera trailer described in stunts/corkscrew/trailer.json.
+Usage: trailer.py shoot [take ...]   film takes (all by default); every cut in a take is one continuous jump
+       trailer.py edit               grade, title, score and join the takes into out/trailer.mp4"""
+import json, subprocess, sys, wave
+from concurrent.futures import ThreadPoolExecutor
+from run_stunt import ROOT, WORK, describe, load_stunt, prepare, run_car, verdict
+from bng import call
+
+T = json.loads((ROOT / "stunts/corkscrew/trailer.json").read_text(encoding="utf-8"))
+FPS, FRAMES, OUT = T["fps"], WORK / "frames", ROOT / "out"
+BUILD = OUT / "trailer"
+W, H = 1920, 804
+FONT = "C\\:/Windows/Fonts/bahnschrift.ttf"
+
+def shoot(names):
+    FRAMES.mkdir(parents=True, exist_ok=True)
+    BUILD.mkdir(parents=True, exist_ok=True)
+    stunt = {**load_stunt(), "time": 12}
+    prepare()
+    call("toggle_ui", show=False)
+    try:
+        for take in T["takes"]:
+            name = take["name"]
+            if names and name not in names:
+                continue
+            for f in FRAMES.glob(f"{name}_*.jpg"):
+                f.unlink()
+            shots = [{"cam": T["cameras"][cam], "slow": 1, **o} for cam, o in take["cuts"]]
+            res = run_car(take["car"], stunt, take.get("speed"), timeout=110,
+                          capture={"name": name, "fps": FPS, "shots": shots, "superSampling": T.get("superSampling", 1)})
+            (BUILD / f"{name}.json").write_text(json.dumps(res))
+            print(f"{name}: {res['frames']} frames", describe(res) if take.get("speed") != 0 else "", flush=True)
+    finally:
+        call("toggle_ui", show=True)
+
+def frame_at(res, take, t):
+    """Video frame for a moment in simulated time, allowing for slow motion."""
+    i = max(k for k, c in enumerate(res["cuts"]) if c["t"] <= t + 1e-6)
+    return res["cuts"][i]["frame"] + (t - res["cuts"][i]["t"]) * FPS / take["cuts"][i][1].get("slow", 1)
+
+def text(s, size, y, start, end, x="(w-text_w)/2", color="white"):
+    s = s.replace(":", "\\:").replace("'", "")
+    a = f"clip(min((t-{start})/0.35\\,({end}-t)/0.35)\\,0\\,1)"
+    return f"drawtext=fontfile='{FONT}':text='{s}':fontsize={size}:fontcolor={color}:x={x}:y={y}:alpha='{a}':shadowx=2:shadowy=2:shadowcolor=black@0.5"
+
+GRADE = (f"crop=iw:trunc(iw*{H}/{W}/2)*2,scale={W}:{H}:flags=lanczos,eq=contrast=1.10:saturation=1.10:brightness=-0.015,"
+         "colorbalance=rs=-0.05:bs=0.07:rh=0.06:bh=-0.07,vignette=PI/5,noise=alls=4:allf=t,unsharp=5:5:0.5,format=yuv420p")
+
+def grade(take, res):
+    vf, n = GRADE, res["frames"]
+    if take["name"] == "intro":
+        vf += "," + text(T["title"][0], 150, "h*0.34", 0.7, n / FPS - 0.2) + "," + text(T["title"][1], 38, "h*0.56", 1.3, n / FPS - 0.2)
+        vf += ",fade=t=in:d=0.6"
+    else:
+        kmh = round(max(s["vy"] for s in res["samples"] if s["y"] < 0) * 3.6)
+        vf += "," + text(take["label"], 46, "h-125", 0.25, 2.6, x="90") + "," + text(f"{kmh} KM/H", 28, "h-70", 0.45, 2.6, x="92", color="0xFFB347")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(FRAMES / f"{take['name']}_%04d.jpg"),
+                    "-vf", vf, "-frames:v", str(n), "-c:v", "libx264", "-preset", "medium", "-threads", "4", "-crf", "17",
+                    str(BUILD / f"{take['name']}.mp4")], check=True)
+
+def score(takes, total):
+    """Synthesised soundtrack: drone and pulse, engine and wind, hits on cuts and landings."""
+    import numpy as np
+    sr, rng = 44100, np.random.default_rng(1)
+    N = int(total * sr)
+    t = np.arange(N) / sr
+    mix = np.zeros(N)
+    def low(x, hz):  # FFT low-pass
+        X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / sr)
+        return np.fft.irfft(X / (1 + (f / hz) ** 4), len(x))
+    def add(at, x, g):
+        i = int(at * sr)
+        if 0 <= i < N:
+            m = min(len(x), N - i); mix[i:i + m] += g * x[:m]
+    def env(d, decay):
+        u = np.arange(int(d * sr)) / sr
+        return u, np.exp(-u * decay)
+    u, e = env(0.35, 14); kick = np.sin(2 * np.pi * (45 * u + 5 * (1 - np.exp(-u * 30)))) * e
+    u, e = env(2.8, 1.8); boom = np.sin(2 * np.pi * (34 * u + 4 * (1 - np.exp(-u * 9)))) * e
+    u, e = env(1.3, 5); crash = low(rng.normal(size=len(u)), 1800) * e
+    crash /= np.abs(crash).max()
+    for f, g in ((55, .10), (55.4, .10), (82.5, .06), (110.3, .035)):
+        mix += g * np.sin(2 * np.pi * f * t) * (0.75 + 0.25 * np.sin(2 * np.pi * 0.11 * t))
+    beat = 60 / 112
+    for k in range(int(total / beat)):
+        add(k * beat, kick, 0.30 if k % 4 == 0 else 0.16)
+    wind_src = rng.normal(size=N)
+    for off, take, res in takes:
+        cuts = [c["frame"] / FPS for c in res["cuts"]]
+        for c in cuts[1:]:
+            add(off + c, kick, 0.35)
+        if take["name"] == "intro":
+            add(0.7, boom, 0.6)
+            continue
+        s, d = res["samples"], res["frames"] / FPS
+        lift = off + frame_at(res, take, next(p["t"] for p in s if p["y"] > res["lip"]["y"])) / FPS
+        off_dmg = next(p["damage"] for p in s if p["y"] > res["lip"]["y"] + 1.6)
+        land = off + frame_at(res, take, next(p["t"] for p in s if p["y"] > 40 and p["damage"] > off_dmg + 50)) / FPS
+        a, b = int(off * sr), int(lift * sr)
+        n = max(b - a, 1); u = np.arange(n) / sr
+        phase = 2 * np.pi * np.cumsum(np.linspace(62, 96, n)) / sr
+        eng = sum(np.sin(phase * h + h) / h for h in (1, 1.5, 2, 3, 4.5)) * (1 + 0.25 * np.sin(phase / 2))
+        eng = low(eng + 0.5 * rng.normal(size=n), 900) * np.minimum(1, u / 0.15) * np.minimum(1, (n / sr - u) / 0.08)
+        add(off, eng, 0.13)
+        c, dd = int(lift * sr), min(int(land * sr), N)
+        if dd > c:
+            w = low(wind_src[c:dd], 700); w /= np.abs(w).max() + 1e-9
+            add(lift, w * np.sin(np.linspace(0, np.pi, len(w))) ** 0.7, 0.22)
+        add(lift, boom, 0.35)
+        add(land, boom, 0.75); add(land, crash, 0.45); add(land + 0.18, crash, 0.2)
+    mix = np.tanh(mix * 1.3)
+    mix *= np.minimum(1, t / 0.5) * np.minimum(1, (total - t) / 1.2).clip(0) * 0.85 / np.abs(mix).max()
+    with wave.open(str(BUILD / "score.wav"), "wb") as f:
+        f.setnchannels(1); f.setsampwidth(2); f.setframerate(sr)
+        f.writeframes((mix * 32767).astype("<i2").tobytes())
+
+def edit():
+    takes, off = [], 0.0
+    for take in T["takes"]:
+        res = json.loads((BUILD / f"{take['name']}.json").read_text())
+        takes.append((off, take, res))
+        off += res["frames"] / FPS
+    end = 3.0
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(lambda x: grade(x[1], x[2]), takes))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=black:s={W}x{H}:r={FPS}:d={end}",
+                    "-vf", text(T["end"], 44, "(h-text_h)/2", 0.3, end - 0.3) + ",format=yuv420p", "-c:v", "libx264", "-crf", "17",
+                    str(BUILD / "end.mp4")], check=True)
+    score(takes, off + end)
+    (BUILD / "list.txt").write_text("".join(f"file '{t['name']}.mp4'\n" for _, t, _ in takes) + "file 'end.mp4'\n")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-i", str(BUILD / "list.txt"), "-i", str(BUILD / "score.wav"),
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(OUT / "trailer.mp4")], check=True)
+    for _, t, r in takes:
+        if t["name"] != "intro" and verdict(r["samples"])[1] != 1:
+            print("warning:", t["name"], "did not complete exactly one roll")
+    print(f"out/trailer.mp4  {off + end:.1f} s")
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["shoot"]: shoot(sys.argv[2:])
+    elif sys.argv[1:] == ["edit"]: edit()
+    else: sys.exit(__doc__)

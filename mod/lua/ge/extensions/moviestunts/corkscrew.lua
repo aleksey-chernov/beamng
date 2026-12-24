@@ -1,13 +1,32 @@
--- Corkscrew jump. Builds twisted ramps from parameters, launches one car per lane,
--- and records the flight. Filming runs in slow motion so each video frame can be saved.
--- Conventions: cars drive along +Y, +X is right, roll is positive when the right side goes down.
+-- Corkscrew jump: one twisted wooden ramp on a road, one car per run.
+-- Builds the ramp from parameters, launches the car and records the flight.
+-- Filming runs in slow motion so each video frame can be saved.
+--
+-- All maths is in ramp coordinates: the origin is the foot of the ramp, +Y is the driving
+-- direction, +X is right, and roll is positive when the right side goes down.
 
 local M = {}
-local TAG = 'moviestunts'
 local DS = 0.2               -- metres between ramp cross-sections
-local RUN_UP = 14            -- metres between the car and the takeoff ramp
+local TOW_END = -5           -- the tow lets go this far before the ramp
+local FRAMES_PER_SECOND = 8  -- how many frames per real second to save while filming
 
 local run = nil
+local ramp = nil             -- { key, meshes, lip, clearance }; stays in place between cars
+local site = nil             -- { o, fwd, right, rot }
+
+local function setSite(c)
+  local h = math.rad(c.heading)
+  site = { fwd = vec3(math.sin(h), math.cos(h), 0), right = vec3(math.cos(h), -math.sin(h), 0) }
+  site.o = vec3(c.x, c.y, 0)
+  site.o.z = core_terrain.getTerrainHeight(site.o) or 0
+  site.rot = quatFromAxisAngle(vec3(0, 0, 1), -h)
+  if (site.rot * vec3(0, 1, 0)):dot(site.fwd) < 0.99 then site.rot = quatFromAxisAngle(vec3(0, 0, 1), h) end
+end
+local function dirToWorld(d) return site.right * d.x + site.fwd * d.y + vec3(0, 0, d.z) end
+local function toWorld(p) return site.o + dirToWorld(p) end
+local function dirToLocal(d) return vec3(d:dot(site.right), d:dot(site.fwd), d.z) end
+local function toLocal(p) return dirToLocal(p - site.o) end
+local function groundZ(p) return (core_terrain.getTerrainHeight(toWorld(p)) or 0) - site.o.z end
 
 local function smooth(u) u = clamp(u, 0, 1); return u * u * (3 - 2 * u) end
 
@@ -20,75 +39,158 @@ local function axes(pitch, roll)
   return fwd, up, right
 end
 
--- The surface is offset from the path of the car's centre of gravity, so a wheel-hugging
--- car rolls about its own CG instead of being thrown sideways.
-local function station(cg, pitch, roll, hcg, hw)
-  local _, up, right = axes(pitch, roll)
-  local c = cg - up * hcg
-  return { l = c - right * hw, r = c + right * hw, up = up }
-end
-
-local function takeoffStations(x, p, hcg)
-  local out, cg, s = {}, vec3(x, 0, hcg), 0
-  local pitchEnd, rollEnd, total = math.rad(p.pitch), math.rad(p.roll), p.climb + p.twist
+-- The deck is offset from the path of the car's centre of gravity, so the car rolls about
+-- its own CG instead of being thrown sideways.
+local function rampStations(p)
+  local out, cg, s = {}, vec3(0, 0, p.hcg), 0
+  local total = p.climb + p.twist
   while true do
-    local pitch = pitchEnd * smooth(s / p.climb)
-    local u = clamp((s - p.climb) / p.twist, 0, 1)
-    out[#out + 1] = station(cg, pitch, rollEnd * u ^ p.power, hcg, p.halfWidth)
-    if s >= total - 1e-6 then break end
+    local pitch = math.rad(p.pitch) * smooth(s / p.climb)
+    local roll = math.rad(p.roll) * clamp((s - p.climb) / p.twist, 0, 1) ^ p.power
+    local _, up, right = axes(pitch, roll)
+    local c = cg - up * p.hcg
+    out[#out + 1] = { l = c - right * p.halfWidth, r = c + right * p.halfWidth, up = up }
+    if s >= total - 1e-6 then return out, cg end
     local ds = math.min(DS, total - s)
     cg = cg + axes(pitch, 0) * ds
     s = s + ds
   end
-  return out, cg
 end
 
--- p.y, p.z: where the car's CG should meet the ramp. It untwists from -p.roll to level.
-local function landingStations(x, p, hcg)
-  local function build(straight)
-    local out, cg, s = {}, vec3(x + (p.dx or 0), p.y, p.z), 0
-    local total = p.twist + straight + p.flare
-    while true do
-      local pitch = -math.rad(p.pitch) * (1 - smooth((s - p.twist - straight) / p.flare))
-      local roll = -math.rad(p.roll) * (1 - clamp(s / p.twist, 0, 1)) ^ p.power
-      out[#out + 1] = station(cg, pitch, roll, hcg, p.halfWidth)
-      if s >= total - 1e-6 then break end
-      local ds = math.min(DS, total - s)
-      cg = cg + axes(pitch, 0) * ds
-      s = s + ds
-    end
-    return out, cg
-  end
-  local _, endCg = build(0)
-  local straight = math.max(0, (endCg.z - hcg) / math.sin(math.rad(p.pitch)))
-  return build(straight)
+local function newPart(material)
+  local part = require('editor/toolUtilities/meshPart').newPart()
+  part.material = material
+  return part
 end
 
-local function buildMesh(name, st)
-  local mk = require('editor/toolUtilities/meshPart')
-  local part = mk.newPart()
-  part.material = 'moviestunts_ramp'
-  local lowest = math.huge
-  local function g(v) return vec3(v.x, v.y, -0.3) end
-  local function quadFace(a, b, c, d, n)
-    mk.face4(part, a, b, c, d, n.x, n.y, n.z, {0, 0}, {1, 0}, {1, 1}, {0, 1})
+-- One flat face; n points to the visible side. The wood grain runs along a -> b.
+local function face(part, a, b, c, d, n, grain)
+  local w, h = a:distance(b) / 2, a:distance(d) / 2
+  local o = grain or 0
+  require('editor/toolUtilities/meshPart').face4(part, a, b, c, d, n.x, n.y, n.z,
+    { o, o }, { o, o + w }, { o + h, o + w }, { o + h, o })
+end
+
+-- Square timber between two points.
+local function timber(part, p, q, size)
+  local dir = q - p
+  if dir:length() < 0.05 then return end
+  dir:normalize()
+  local side = dir:cross(math.abs(dir.z) > 0.9 and vec3(0, 1, 0) or vec3(0, 0, 1)); side:normalize()
+  local top = side:cross(dir)
+  local g = math.random()
+  for _, ax in ipairs({ { side, top }, { side * -1, top }, { top, side }, { top * -1, side } }) do
+    local n, t = ax[1] * (size / 2), ax[2] * (size / 2)
+    face(part, p + n - t, q + n - t, q + n + t, p + n + t, ax[1], g)
   end
-  for i = 1, #st do lowest = math.min(lowest, st[i].l.z, st[i].r.z) end
-  for i = 1, #st - 1 do
-    local a, b = st[i], st[i + 1]
-    quadFace(a.l, a.r, b.r, b.l, a.up)
-    quadFace(a.l, b.l, g(b.l), g(a.l), vec3(-1, 0, 0))
-    quadFace(a.r, b.r, g(b.r), g(a.r), vec3(1, 0, 0))
+  face(part, p - side * (size/2) - top * (size/2), p + side * (size/2) - top * (size/2),
+    p + side * (size/2) + top * (size/2), p - side * (size/2) + top * (size/2), dir * -1, g)
+  face(part, q - side * (size/2) - top * (size/2), q + side * (size/2) - top * (size/2),
+    q + side * (size/2) + top * (size/2), q - side * (size/2) + top * (size/2), dir, g)
+end
+
+local function addMesh(name, part)
+  local function convert(list, fn)
+    for i, v in ipairs(list) do local w = fn(vec3(v.x, v.y, v.z)); list[i] = { x = w.x, y = w.y, z = w.z } end
   end
-  local f, e = st[1], st[#st]
-  quadFace(f.l, f.r, g(f.r), g(f.l), vec3(0, -1, 0))
-  quadFace(e.l, e.r, g(e.r), g(e.l), vec3(0, 1, 0))
+  convert(part.verts, toWorld)
+  convert(part.normals, dirToWorld)
   local m = createObject('ProceduralMesh')
   m:registerObject(name)
   m.canSave = false
   scenetree.MissionGroup:addObject(m.obj)
   m:createMesh({ { part } })
-  return m:getId(), lowest
+  table.insert(ramp.meshes, m:getId())
+end
+
+-- Cars drive on a smooth, single-sided deck (a second face below it would trap wheels). The boards, 1 cm proud of it, and the frame are visual only,
+-- so board edges cannot disturb the physics.
+local function buildDeckAndFrame(st)
+  math.randomseed(7)
+  local deck, boards, frame = newPart('moviestunts_wood_dark'), newPart('moviestunts_wood'), newPart('moviestunts_wood')
+  local clearance = math.huge
+  for i = 1, #st do
+    local c = st[i]
+    clearance = math.min(clearance, c.l.z - groundZ(c.l), c.r.z - groundZ(c.r))
+  end
+  for i = 1, #st - 1 do
+    local a, b = st[i], st[i + 1]
+    face(deck, a.l, a.r, b.r, b.l, a.up)
+    -- board: slightly uneven length, small gap to the next one
+    local across, gap = a.r - a.l, (b.l - a.l) * 0.04
+    across:normalize()
+    local ol, orr = across * (0.02 + 0.07 * math.random()), across * (0.02 + 0.07 * math.random())
+    local up, g = a.up * 0.01, math.random()
+    local p1, p2, p3, p4 = a.l - ol + up + gap, a.r + orr + up + gap, b.r + orr + up - gap, b.l - ol + up - gap
+    local d = a.up * 0.06
+    face(boards, p1, p2, p3, p4, a.up, g)
+    face(boards, p1, p2, p2 - d, p1 - d, vec3(0, -1, 0), g)
+    face(boards, p4, p3, p3 - d, p4 - d, vec3(0, 1, 0), g)
+    face(boards, p1, p4, p4 - d, p1 - d, across * -1, g)
+    face(boards, p2, p3, p3 - d, p2 - d, across, g)
+  end
+  local prev
+  local every = 9
+  for i = 1, #st, every do
+    if #st - i < every then i = #st - 1 end
+    local c = st[i]
+    local cur = { l = c.l - c.up * 0.12, r = c.r - c.up * 0.12 }
+    cur.gl = vec3(cur.l.x, cur.l.y, groundZ(cur.l) - 0.3)
+    cur.gr = vec3(cur.r.x, cur.r.y, groundZ(cur.r) - 0.3)
+    timber(frame, cur.l, cur.r, 0.12)
+    for _, k in ipairs({ 'l', 'r' }) do timber(frame, cur['g' .. k], cur[k], 0.14) end
+    if math.min(cur.l.z - cur.gl.z, cur.r.z - cur.gr.z) > 0.9 then
+      timber(frame, cur.gl + vec3(0, 0, 0.4), cur.r - vec3(0, 0, 0.1), 0.08)
+      timber(frame, cur.gr + vec3(0, 0, 0.4), cur.l - vec3(0, 0, 0.1), 0.08)
+    end
+    if prev then
+      for _, k in ipairs({ 'l', 'r' }) do
+        timber(frame, prev[k], cur[k], 0.12)
+        if cur[k].z - cur['g' .. k].z > 0.9 or prev[k].z - prev['g' .. k].z > 0.9 then
+          timber(frame, prev['g' .. k] + vec3(0, 0, 0.4), cur[k] - vec3(0, 0, 0.1), 0.08)
+          timber(frame, cur['g' .. k] + vec3(0, 0, 0.4), prev[k] - vec3(0, 0, 0.1), 0.08)
+        end
+      end
+    end
+    prev = cur
+  end
+  addMesh('moviestunts_ramp_deck', deck)
+  be:reloadCollision() -- without this, physics ignores the new mesh
+  -- Added after the collision bake: collisionType 'None' does not stop these from being solid.
+  addMesh('moviestunts_ramp_boards', boards)
+  addMesh('moviestunts_ramp_frame', frame)
+  return clearance
+end
+
+-- Remove bushes a car would hit. In memory only: reloading the level brings them back.
+local function clearPath()
+  local forest = core_forest.getForestObject()
+  if not forest then return end
+  local data = forest:getData()
+  for _, item in ipairs(data:getItems()) do
+    local p = toLocal(item:getPosition())
+    if math.abs(p.x) < 6 and p.y > -75 and p.y < 125 then data:removeItem(item) end
+  end
+end
+
+local function removeRamp()
+  for _, id in ipairs(ramp and ramp.meshes or {}) do
+    local o = scenetree.findObjectById(id)
+    if o then o:delete() end
+  end
+  ramp = nil
+end
+
+local function ensureRamp(cfg)
+  local key = jsonEncode({ cfg.site, cfg.ramp })
+  if ramp and ramp.key == key then return end
+  removeRamp()
+  loadJsonMaterialsFile('/art/moviestunts/main.materials.json')
+  clearPath()
+  ramp = { key = key, meshes = {} }
+  local stations, lip = rampStations(cfg.ramp)
+  ramp.lip = lip
+  ramp.clearance = buildDeckAndFrame(stations)
 end
 
 local function rollOf(fwd, up)
@@ -96,11 +198,21 @@ local function rollOf(fwd, up)
   return math.atan2(up:dot(right0), up:dot(right0:cross(fwd)))
 end
 
+-- Hand the view back to the player; the filming camera overrides every normal one.
+local function giveCamera()
+  core_camera.exitCinematicCamera()
+  local v = run and run.vid and getObjectByID(run.vid)
+  if v then be:enterVehicle(0, v) end
+end
+
+local function removeCar()
+  local v = run and run.vid and getObjectByID(run.vid)
+  if v then v:delete() end
+end
+
 function M.clear()
-  if run then
-    for _, id in ipairs(run.meshes) do local o = scenetree.findObjectById(id); if o then o:delete() end end
-    for _, l in ipairs(run.lanes) do local v = l.vid and getObjectByID(l.vid); if v then v:delete() end end
-  end
+  removeCar()
+  removeRamp()
   run = nil
   be:setSimulationTimeScale(1)
   be:setPhysicsRunning(true)
@@ -108,133 +220,181 @@ end
 
 -- Vehicle Lua reports its centre of gravity relative to the reference node.
 function M.onCg(vid, dx, dy, dz)
-  for _, l in ipairs(run and run.lanes or {}) do
-    if l.vid == vid then
-      local v = getObjectByID(vid)
-      local f, u = vec3(v:getDirectionVector()), vec3(v:getDirectionVectorUp())
-      local d = vec3(dx, dy, dz)
-      l.cg = { f = d:dot(f), u = d:dot(u), r = d:dot(f:cross(u)) }
-      l.cgHeight = v:getPosition().z + dz
-    end
-  end
-end
-
--- cfg: { car, config, refOffsetX, hcg, time, capture, lanes = { {speed, takeoff, landing} } }
-function M.start(cfg)
-  M.clear()
-  for _, id in ipairs(cfg.removeVehicles or {}) do local v = getObjectByID(id); if v then v:delete() end end
-  loadJsonMaterialsFile('/art/moviestunts/main.materials.json')
-  run = { cfg = cfg, lanes = {}, meshes = {}, phase = 'settle', clock = 0, frame = 0 }
-  for i, lc in ipairs(cfg.lanes) do
-    local x = (i - 1) * 16
-    local st, lip = takeoffStations(x, lc.takeoff, cfg.hcg)
-    local id, low = buildMesh('moviestunts_takeoff_' .. i, st)
-    table.insert(run.meshes, id)
-    local lane = { cfg = lc, x = x, lip = lip, takeoffLowest = low, samples = {}, turns = 0 }
-    if lc.landing then
-      local ls = landingStations(x, lc.landing, cfg.hcg)
-      local lid, ll = buildMesh('moviestunts_landing_' .. i, ls)
-      table.insert(run.meshes, lid)
-      lane.landingLowest = ll
-    end
-    local v = core_vehicles.spawnNewVehicle(cfg.car, {
-      config = cfg.config, pos = vec3(x + (cfg.refOffsetX or 0), -RUN_UP, 0.5), rot = quat(0, 0, 0, 1), autoEnterVehicle = false,
-    })
-    lane.vid = v:getId()
-    v:queueLuaCommand("input.event('parkingbrake', 0, 1)")
-    run.lanes[i] = lane
-  end
-  be:reloadCollision() -- without this, physics ignores the new meshes
-  be:setPhysicsRunning(true)
-  return #run.lanes
-end
-
-local function sample(lane, t)
-  local v = getObjectByID(lane.vid)
-  if not v then return end
+  if not run or run.vid ~= vid then return end
+  local v = getObjectByID(vid)
   local f, u = vec3(v:getDirectionVector()), vec3(v:getDirectionVectorUp())
-  local cg = lane.cg or { f = 0, u = 0, r = 0 }
-  local p = vec3(v:getPosition()) + f * cg.f + u * cg.u + f:cross(u) * cg.r
-  local vel = vec3(v:getVelocity())
+  local d, p = vec3(dx, dy, dz), vec3(v:getPosition())
+  run.cg = { f = d:dot(f), u = d:dot(u), r = d:dot(f:cross(u)) }
+  run.cgHeight = p.z + dz - core_terrain.getTerrainHeight(p)
+end
+
+-- cfg: { site = {x, y, heading}, ramp = {...}, car = {model, config, refOffsetX}, speed, runUp, time, capture }
+-- capture: { name, fps, shots = { { cam = {...}, untilY, untilT, slow } } }; shots are cut together in one take.
+function M.start(cfg)
+  removeCar()
+  be:setSimulationTimeScale(1)
+  setSite(cfg.site)
+  for _, id in ipairs(cfg.removeVehicles or {}) do local v = getObjectByID(id); if v then v:delete() end end
+  ensureRamp(cfg)
+  run = { cfg = cfg, phase = 'settle', clock = 0, frame = 0, t = 0, turns = 0, samples = {}, cuts = {} }
+  local start = vec3(cfg.car.refOffsetX or 0, -cfg.runUp, 0)
+  start.z = groundZ(start) + 0.5
+  local v = core_vehicles.spawnNewVehicle(cfg.car.model, {
+    config = cfg.car.config, pos = toWorld(start), rot = site.rot, autoEnterVehicle = false,
+  })
+  run.vid = v:getId()
+  giveCamera()
+  v:queueLuaCommand("input.event('parkingbrake', 0, 1)")
+  be:setPhysicsRunning(true)
+  return 'started'
+end
+
+local function sample()
+  local v = getObjectByID(run.vid)
+  if not v then return end
+  local f, u = dirToLocal(vec3(v:getDirectionVector())), dirToLocal(vec3(v:getDirectionVectorUp()))
+  local cg = run.cg or { f = 0, u = 0, r = 0 }
+  local p = toLocal(vec3(v:getPosition())) + f * cg.f + u * cg.u + f:cross(u) * cg.r
+  local vel = dirToLocal(vec3(v:getVelocity()))
   local roll = rollOf(f, u)
-  if lane.lastRoll then
-    if roll - lane.lastRoll > math.pi then lane.turns = lane.turns - 1 end
-    if roll - lane.lastRoll < -math.pi then lane.turns = lane.turns + 1 end
+  if run.lastRoll then
+    if roll - run.lastRoll > math.pi then run.turns = run.turns - 1 end
+    if roll - run.lastRoll < -math.pi then run.turns = run.turns + 1 end
   end
-  lane.lastRoll = roll
-  local o = map.objects[lane.vid]
-  table.insert(lane.samples, { t = t, x = p.x - lane.x, y = p.y, z = p.z, vx = vel.x, vy = vel.y, vz = vel.z,
-    roll = math.deg(roll + lane.turns * 2 * math.pi), pitch = math.deg(math.asin(clamp(f.z, -1, 1))),
+  run.lastRoll = roll
+  run.pos = p
+  local o = map.objects[run.vid]
+  table.insert(run.samples, { t = run.t, x = p.x, y = p.y, z = p.z, vx = vel.x, vy = vel.y, vz = vel.z,
+    roll = math.deg(roll + run.turns * 2 * math.pi), pitch = math.deg(math.asin(clamp(f.z, -1, 1))),
     yaw = math.deg(math.atan2(f.x, f.y)), damage = o and o.damage or 0 })
-  lane.pos = p
 end
 
 local function finish()
-  local out = { lanes = {} }
-  for i, l in ipairs(run.lanes) do
-    out.lanes[i] = { cfg = l.cfg, cg = l.cg, cgHeight = l.cgHeight, lip = { y = l.lip.y, z = l.lip.z },
-      takeoffLowest = l.takeoffLowest, landingLowest = l.landingLowest, samples = l.samples }
-  end
   be:setSimulationTimeScale(1)
-  jsonWriteFile('moviestunts/result.json', out, false)
+  if run.cfg.capture then giveCamera() end
+  jsonWriteFile('moviestunts/result.json', { cg = run.cg, cgHeight = run.cgHeight, frames = run.frame, cuts = run.cuts,
+    lip = { y = ramp.lip.y, z = ramp.lip.z }, clearance = ramp.clearance, samples = run.samples }, false)
   run.phase = 'done'
 end
 
-local function aimCamera()
-  local shot, lane = run.cfg.capture, run.lanes[1]
-  if not shot or not lane.pos then return end
-  local cams = core_camera.getGlobalCameras()
-  local cam = cams and cams.scriptedFree
-  if not cam then return end
-  local eye = vec3(shot.eye[1], shot.eye[2], shot.eye[3])
-  if shot.follow then eye = eye + vec3(0, lane.pos.y, 0) end
-  local target = shot.look and vec3(shot.look[1], shot.look[2], shot.look[3]) or lane.pos
-  cam:setFOV(shot.fov or 40)
-  cam:setTarget({ pos = eye, lookAt = target, time = 0 })
+local function v3(t) return vec3(t[1], t[2], t[3]) end
+
+local function setPose(eye, look, fov, roll)
+  local cam = core_camera.getGlobalCameras().scriptedFree
+  local d = dirToWorld(look - eye); d:normalize()
+  cam:setFOV(fov)
+  cam:setPose(toWorld(eye), math.deg(math.atan2(d.x, d.y)), math.deg(math.asin(clamp(-d.z, -1, 1))), roll or 0)
+end
+
+-- Camera kinds: view (a game camera such as 'driver'), mount (fixed to the car),
+-- to (a move from eye to to), otherwise a tripod (or follow) that tracks the car.
+local function aimCamera(dtSim)
+  local shot = run.shot
+  local c = shot and shot.cam
+  if not c or c.view or not run.pos then return end
+  if c.mount then
+    local v = getObjectByID(run.vid)
+    local f, u = dirToLocal(vec3(v:getDirectionVector())), dirToLocal(vec3(v:getDirectionVectorUp()))
+    local r = f:cross(u)
+    local function at(o) return run.pos + r * o[1] + f * o[2] + u * o[3] end
+    local eye, look = at(c.mount), at(c.aim)
+    local dir = look - eye; dir:normalize()
+    return setPose(eye, look, c.fov, math.deg(rollOf(dir, u)))
+  end
+  local eye = v3(c.eye)
+  if c.to then
+    local k = smooth((run.t - run.shotT) / c.duration)
+    eye = eye + (v3(c.to) - eye) * k
+    eye.z = eye.z + groundZ(eye)
+    return setPose(eye, v3(c.look), c.fov)
+  end
+  if c.follow then eye.y = eye.y + run.pos.y end
+  eye.z = eye.z + groundZ(eye)
+  -- a slightly late, eased aim looks like a human operator
+  run.aim = run.aim and run.aim + (run.pos - run.aim) * (1 - math.exp(-dtSim / 0.05)) or vec3(run.pos)
+  local fov = c.fov
+  if c.frame then -- zoom so that c.frame metres fill the picture height
+    fov = clamp(math.deg(2 * math.atan(c.frame / 2 / eye:distance(run.aim))), c.minFov or 12, c.maxFov or 70)
+  end
+  setPose(eye, run.aim, fov)
+end
+
+local function nextShot()
+  local cap = run.cfg.capture
+  run.shotIndex = (run.shotIndex or 0) + 1
+  run.shot = cap.shots[run.shotIndex]
+  if not run.shot then return false end
+  run.aim, run.shotT, run.holdFrames = nil, run.t, 8
+  table.insert(run.cuts, { frame = run.frame, t = run.t })
+  if run.shot.cam.view then
+    core_camera.exitCinematicCamera()
+    core_camera.setByName(0, run.shot.cam.view, false)
+  else
+    core_camera.setByName(0, 'scriptedFree', false, { pos = toWorld(vec3(0, -20, 5)), locked = true })
+  end
+  be:setSimulationTimeScale(FRAMES_PER_SECOND * (run.shot.slow or 1) / cap.fps)
+  return true
+end
+
+-- Hold the car at its speed and on the centreline until just before the ramp, like a tow cable.
+local function tow()
+  local s = run.samples[#run.samples]
+  if run.cfg.speed == 0 or not s or run.released then return end
+  if s.y > TOW_END then run.released = true return end
+  local v = getObjectByID(run.vid)
+  -- small corrections only: the measured speed lags the push by a few frames
+  local dv = site.fwd * clamp((run.cfg.speed - s.vy) * 0.08, -0.1, 0.1)
+    + site.right * clamp((clamp(-s.x, -0.5, 0.5) - s.vx) * 0.08, -0.05, 0.05)
+  v:applyClusterVelocityScaleAdd(v:getRefNodeId(), 1, dv.x, dv.y, 0)
 end
 
 function M.onUpdate(dtReal, dtSim)
   if not run or run.phase == 'done' then return end
   run.clock = run.clock + dtReal
+  local cap = run.cfg.capture
 
   if run.phase == 'settle' then
     if run.clock > 2 and not run.asked then
       run.asked = true
-      for _, l in ipairs(run.lanes) do
-        getObjectByID(l.vid):queueLuaCommand(
-          "local c = obj:calcCenterOfGravity(false) - obj:getPosition(); obj:queueGameEngineLua(string.format('extensions.moviestunts_corkscrew.onCg(%d,%f,%f,%f)', obj:getId(), c.x, c.y, c.z))")
-      end
+      getObjectByID(run.vid):queueLuaCommand(
+        "local c = obj:calcCenterOfGravity(false) - obj:getPosition(); obj:queueGameEngineLua(string.format('extensions.moviestunts_corkscrew.onCg(%d,%f,%f,%f)', obj:getId(), c.x, c.y, c.z))")
     end
     if run.clock > 3 then
-      if run.cfg.capture then be:setSimulationTimeScale(run.cfg.capture.timeScale or 0.1) end
-      for _, l in ipairs(run.lanes) do
-        local v = getObjectByID(l.vid)
-        v:queueLuaCommand("input.event('parkingbrake', 0, 1); input.event('steering', 0, 1)")
-        v:applyClusterVelocityScaleAdd(v:getRefNodeId(), 0, 0, l.cfg.speed, 0)
-      end
-      if run.cfg.capture then
-        be:enterVehicle(0, getObjectByID(run.lanes[1].vid))
-        core_camera.setByName(0, 'scriptedFree', false, { pos = vec3(0, -20, 5), locked = true })
-      end
+      local v = getObjectByID(run.vid)
+      if cap then nextShot() end
+      v:queueLuaCommand("input.event('parkingbrake', 0, 1); input.event('steering', 0, 1)")
+      local vel = site.fwd * run.cfg.speed
+      v:applyClusterVelocityScaleAdd(v:getRefNodeId(), 0, vel.x, vel.y, 0)
       run.phase = 'fly'
     end
     return
   end
 
-  run.t = (run.t or 0) + dtSim
-  for _, l in ipairs(run.lanes) do sample(l, run.t) end
-  aimCamera()
-  local shot = run.cfg.capture
-  if shot and run.t >= run.frame / (shot.fps or 30) then
-    require('screenshot').createScreenshotTracked({
-      filename = string.format('moviestunts/frames/%s_%04d', shot.name, run.frame), writeJPG = true, superSampling = 1 })
-    run.frame = run.frame + 1
+  run.t = run.t + dtSim
+  sample()
+  tow()
+  if cap then
+    local shot = run.shot
+    if (shot.untilY and run.pos.y > shot.untilY) or (shot.untilT and run.t > shot.untilT) then
+      if not nextShot() then return finish() end
+      shot = run.shot
+    end
+    aimCamera(dtSim)
+    if run.holdFrames > 0 then -- let the new camera settle before saving frames
+      run.holdFrames = run.holdFrames - 1
+      run.nextFrameT = run.t
+    elseif run.t >= run.nextFrameT then
+      require('screenshot').createScreenshotTracked({
+        filename = string.format('moviestunts/frames/%s_%04d', cap.name, run.frame), writeJPG = true, superSampling = cap.superSampling or 1 })
+      run.frame = run.frame + 1
+      run.nextFrameT = run.nextFrameT + (shot.slow or 1) / cap.fps
+    end
   end
   if run.t >= run.cfg.time then finish() end
 end
 
 function M.status()
-  return run and string.format('%s t=%.2f frame=%d', run.phase, run.t or 0, run.frame) or 'idle'
+  return run and string.format('%s t=%.2f frame=%d', run.phase, run.t, run.frame) or 'idle'
 end
 
 function M.startFile(path) return M.start(jsonReadFile(path)) end
