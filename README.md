@@ -25,13 +25,22 @@ powershell -ExecutionPolicy Bypass -File tools/setup.ps1
 
 # Send all the cars over the ramp, one after another
 py -3.12 tools/tune.py                 # tuned speeds
-py -3.12 tools/tune.py van=30          # one car at 30 m/s
+py -3.12 tools/tune.py van=26          # one car at 26 m/s
+py -3.12 tools/tune.py --live          # at normal speed, to watch
 
 # Shoot and edit the multi-camera trailer; the result is out/trailer.mp4
 py -3.12 -m pip install numpy          # once, for the soundtrack
 py -3.12 tools/trailer.py shoot        # or: shoot 2_covet
 py -3.12 tools/trailer.py edit
+py -3.12 tools/trailer.py restore      # only if a shoot was interrupted: puts your graphics settings back
 ```
+
+Speeds are tuned at the slow motion used for filming (`rate` / `fps` in `trailer.json`). Flights
+differ slightly at other rates, so retune after changing it, and expect some misses with `--live`.
+
+While shooting, graphics are raised to Ultra, then set back to what you had. Each frame is rendered
+at 9x the window's pixels and shrunk, which is what gives the smooth edges (anti-aliasing). With
+the 1489x696 window used here, asking for more than about 5 such frames a second loses frames.
 
 `-enablemcp` turns on a saved game setting. While it is on, any program on the PC can run
 code inside the game. To turn it off again:
@@ -48,6 +57,9 @@ That call drops the connection, so an error from it is expected.
 - `stunts/corkscrew/trailer.json`: cameras, the cut list for each jump, and titles.
 - `stunts/cars.json`: which game vehicles are used. Run `tools/measure_cars.py` after adding one.
 - `mod/`: the BeamNG mod. It builds the ramp, launches each car and records the flight.
+- `tools/make_hands.py`: sculpts the driver's gloved hands. The game has no model for them. The mod
+  attaches them to the live steering wheel; the rim size per car is in `stunts/cars.json`.
+- `tools/contact.py`: contact sheets of filmed takes, for a quick look.
 - `tools/find_road.py`: finds straight, level road stretches on the loaded map.
 
 The ramp uses the game's own wood textures, so nothing from the game is copied into this repo.

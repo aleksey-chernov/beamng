@@ -1,8 +1,12 @@
-"""Send cars over the ramp one after another. Usage: tune.py [car | car=speed ...]"""
+"""Send cars over the ramp one after another, at the slow-motion rate used for filming
+(flights differ slightly at normal speed). Usage: tune.py [--live] [car | car=speed ...]
+--live runs at normal speed, for watching."""
 import sys
 from run_stunt import describe, load_stunt, prepare, run_car
+args = [a for a in sys.argv[1:] if a != "--live"]
+scale = 1 if "--live" in sys.argv else 5 / 30
 stunt = load_stunt()
 prepare()
-for a in sys.argv[1:] or stunt["speeds"]:
+for a in args or stunt["speeds"]:
     car, _, speed = a.partition("=")
-    print(f"{a:14}", describe(run_car(car, stunt, float(speed) if speed else None)), flush=True)
+    print(f"{a:14}", describe(run_car(car, stunt, float(speed) if speed else None, timeScale=scale)), flush=True)

@@ -4,12 +4,5 @@
   "runUp": 55,
   "time": 6,
   "ramp": {"climb": 14, "twist": 10, "pitch": 17, "roll": 68, "power": 2, "halfWidth": 1.3, "hcg": 0.5},
-  "speeds": {"moonhawk": 28.1, "covet": 31, "burnside": 31.8, "pickup": 28.9, "van": 32.5},
-  "shots": {
-    "side":  {"eye": [32, 38, 3.5], "fov": 24},
-    "front": {"eye": [-5, 108, 1.8], "fov": 18},
-    "under": {"eye": [8, 34, 1.0], "fov": 65},
-    "chase": {"eye": [-3.5, -10, 4.5], "follow": true, "fov": 60}
-  },
-  "film": ["moonhawk:side", "covet:under", "burnside:front", "pickup:chase", "van:side"]
+  "speeds": {"moonhawk": 24.9, "covet": 24.9, "burnside": 25.7, "pickup": 25.4, "van": 26.6}
 }

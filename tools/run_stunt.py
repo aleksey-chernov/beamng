@@ -23,7 +23,7 @@ def prepare(reload=True):
     if reload:
         lua(f'if {EXT} then {EXT}.clear() end extensions.unload("moviestunts_corkscrew") extensions.load("moviestunts_corkscrew")')
 
-def run_car(car, stunt, speed=None, timeout=60, **extra):
+def run_car(car, stunt, speed=None, timeout=120, **extra):
     result = WORK / "result.json"
     result.unlink(missing_ok=True)
     cfg = {k: stunt[k] for k in ("site", "ramp", "runUp", "time")}

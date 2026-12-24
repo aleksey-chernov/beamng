@@ -1,10 +1,10 @@
 """Shoot and edit the multi-camera trailer described in stunts/corkscrew/trailer.json.
 Usage: trailer.py shoot [take ...]   film takes (all by default); every cut in a take is one continuous jump
        trailer.py edit               grade, title, score and join the takes into out/trailer.mp4"""
-import json, subprocess, sys, wave
+import json, subprocess, sys, time, wave
 from concurrent.futures import ThreadPoolExecutor
 from run_stunt import ROOT, WORK, describe, load_stunt, prepare, run_car, verdict
-from bng import call
+from bng import call, lua
 
 T = json.loads((ROOT / "stunts/corkscrew/trailer.json").read_text(encoding="utf-8"))
 FPS, FRAMES, OUT = T["fps"], WORK / "frames", ROOT / "out"
@@ -12,11 +12,52 @@ BUILD = OUT / "trailer"
 W, H = 1920, 804
 FONT = "C\\:/Windows/Fonts/bahnschrift.ttf"
 
+QUALITY = {"GraphicOverallQuality": "Ultra", "GraphicMeshQuality": "Ultra", "GraphicTextureQuality": "Normal",
+           "GraphicShadowsQuality": "Ultra", "GraphicLightingQuality": "Ultra", "GraphicCloudsQuality": "High",
+           "GraphicClusteredQuality": "Ultra", "GraphicTerrainQuality": "High", "GraphicDynReflectionQuality": "High",
+           "GraphicDynMirrorsQuality": "Ultra", "GraphicAnisotropic": 16, "GraphicAntialiasType": "smaa", "GraphicGrassDensity": 1,
+           "PostFXSSAOGeneralQuality": "High", "PostFXSSREnabled": True, "PostFXSSRQuality": "High"}
+SAVED = OUT / "graphics_before_filming.json"
+
+def read_graphics():
+    return json.loads(lua('local r = {} for k, v in pairs(settings.impl.getValues()) do '
+                          'if k:find("^Graphic") or k:find("^PostFX") then r[k] = v end end return jsonEncode(r)'))
+
+def set_graphics(values):
+    (WORK / "graphics.json").write_text(json.dumps(values))
+    lua('settings.setState(jsonReadFile("moviestunts/graphics.json")) return 1')
+    for _ in range(12):  # the first switch to a new quality rebuilds textures, which can block the game for a minute
+        time.sleep(3)
+        try:
+            return lua("return 1")
+        except OSError:
+            pass
+    raise TimeoutError("the game did not come back after changing graphics settings")
+
+def film_quality(on):
+    """Raise graphics to Ultra while filming. The player's own settings are kept on disk until
+    they are restored, so an interrupted shoot can be undone with: trailer.py restore"""
+    if on:
+        if not SAVED.exists():
+            SAVED.write_text(json.dumps(read_graphics(), indent=1))
+        set_graphics({"GraphicOverallQuality": "Ultra"})  # the preset overwrites the rest, so it goes first
+        set_graphics(QUALITY)
+    elif SAVED.exists():
+        before = json.loads(SAVED.read_text())
+        set_graphics(before)
+        now = read_graphics()
+        wrong = [k for k in QUALITY if now.get(k) != before.get(k)]
+        if wrong:
+            print("not restored:", wrong, "- originals kept in", SAVED)
+        else:
+            SAVED.unlink()
+
 def shoot(names):
     FRAMES.mkdir(parents=True, exist_ok=True)
     BUILD.mkdir(parents=True, exist_ok=True)
     stunt = {**load_stunt(), "time": 12}
     prepare()
+    film_quality(True)
     call("toggle_ui", show=False)
     try:
         for take in T["takes"]:
@@ -26,12 +67,13 @@ def shoot(names):
             for f in FRAMES.glob(f"{name}_*.jpg"):
                 f.unlink()
             shots = [{"cam": T["cameras"][cam], "slow": 1, **o} for cam, o in take["cuts"]]
-            res = run_car(take["car"], stunt, take.get("speed"), timeout=110,
-                          capture={"name": name, "fps": FPS, "shots": shots, "superSampling": T.get("superSampling", 1)})
+            res = run_car(take["car"], stunt, take.get("speed"), timeout=200,
+                          capture={"name": name, "fps": FPS, "rate": T["rate"], "shots": shots, "superSampling": T.get("superSampling", 1)})
             (BUILD / f"{name}.json").write_text(json.dumps(res))
             print(f"{name}: {res['frames']} frames", describe(res) if take.get("speed") != 0 else "", flush=True)
     finally:
         call("toggle_ui", show=True)
+        film_quality(False)
 
 def frame_at(res, take, t):
     """Video frame for a moment in simulated time, allowing for slow motion."""
@@ -131,11 +173,12 @@ def edit():
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-i", str(BUILD / "list.txt"), "-i", str(BUILD / "score.wav"),
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(OUT / "trailer.mp4")], check=True)
     for _, t, r in takes:
-        if t["name"] != "intro" and verdict(r["samples"])[1] != 1:
-            print("warning:", t["name"], "did not complete exactly one roll")
+        if t["name"] != "intro" and verdict(r["samples"])[1] != t.get("turns", 1):
+            print("warning:", t["name"], "did not finish with the planned number of rolls")
     print(f"out/trailer.mp4  {off + end:.1f} s")
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["shoot"]: shoot(sys.argv[2:])
     elif sys.argv[1:] == ["edit"]: edit()
+    elif sys.argv[1:] == ["restore"]: film_quality(False)
     else: sys.exit(__doc__)

@@ -1,11 +1,14 @@
 {
   "fps": 30,
-  "superSampling": 2,
+  "superSampling": 9,
+  "rate": 5,
   "title": ["CORKSCREW", "ONE RAMP.  FIVE CARS.  ONE FULL ROLL."],
   "end": "SIMULATED IN BEAMNG.DRIVE",
   "cameras": {
     "crane":     {"eye": [-10, -16, 0.8], "to": [-8, 6, 6.5], "look": [0, 17, 2.2], "duration": 4, "fov": 48},
-    "driver":    {"view": "driver"},
+    "driver":    {"view": "occupant.FL"},
+    "backseat":  {"view": "occupant.RL"},
+    "passenger": {"view": "occupant.FR"},
     "roadside":  {"eye": [-4.5, -16, 0.5], "frame": 5, "minFov": 14, "maxFov": 60},
     "rampfoot":  {"eye": [4, -3, 0.5], "frame": 6, "minFov": 16, "maxFov": 60},
     "underlip":  {"eye": [6.5, 38, 0.7], "frame": 8, "minFov": 28, "maxFov": 75},
@@ -20,17 +23,20 @@
   "takes": [
     {"name": "intro", "car": "moonhawk", "speed": 0, "cuts": [["crane", {"untilT": 4}]]},
     {"name": "1_moonhawk", "car": "moonhawk", "label": "BRUCKELL MOONHAWK",
-     "cuts": [["roadside", {"untilY": -13}], ["driver", {"untilY": 14}], ["underlip", {"untilY": 46, "slow": 0.35}],
-              ["driver", {"untilY": 63, "slow": 0.5}], ["landing", {"untilY": 93}]]},
+     "cuts": [["roadside", {"untilY": -13}], ["driver", {"untilY": 14}], ["underlip", {"untilY": 38, "slow": 0.35}],
+              ["backseat", {"untilY": 55, "slow": 0.5}], ["landing", {"untilY": 84}]]},
     {"name": "2_covet", "car": "covet", "label": "IBISHU COVET",
-     "cuts": [["wheel", {"untilY": 10}], ["telephoto", {"untilY": 64, "slow": 0.45}], ["landing", {"untilY": 100}]]},
+     "cuts": [["wheel", {"untilY": 6}], ["driver", {"untilY": 25, "slow": 0.8}], ["telephoto", {"untilY": 56, "slow": 0.45}], ["landing", {"untilY": 86}]]},
     {"name": "3_burnside", "car": "burnside", "label": "BURNSIDE SPECIAL",
-     "cuts": [["nose", {"untilY": -8}], ["rampfoot", {"untilY": 17}], ["headon", {"untilY": 54, "slow": 0.45}],
-              ["driver", {"untilY": 80, "slow": 0.6}], ["headon", {"untilY": 104}]]},
+     "cuts": [["nose", {"untilY": -8}], ["rampfoot", {"untilY": 17}], ["headon", {"untilY": 42, "slow": 0.45}],
+              ["driver", {"untilY": 64, "slow": 0.5}], ["headon", {"untilY": 88}]]},
     {"name": "4_pickup", "car": "pickup", "label": "GAVRIL D-SERIES",
-     "cuts": [["chase", {"untilY": 0}], ["driver", {"untilY": 25, "slow": 0.7}], ["topdown", {"untilY": 58, "slow": 0.4}], ["landing", {"untilY": 94}]]},
+     "cuts": [["chase", {"untilY": 0}], ["driver", {"untilY": 25, "slow": 0.8}], ["topdown", {"untilY": 52, "slow": 0.4}], ["landing", {"untilY": 86}]]},
     {"name": "5_van", "car": "van", "label": "GAVRIL H-SERIES",
-     "cuts": [["roadside", {"untilY": -10}], ["driver", {"untilY": 18}], ["nose", {"untilY": 44, "slow": 0.4}],
-              ["telephoto", {"untilY": 106, "slow": 0.7}]]}
+     "cuts": [["roadside", {"untilY": -10}], ["passenger", {"untilY": 18}], ["nose", {"untilY": 42, "slow": 0.4}],
+              ["telephoto", {"untilY": 88, "slow": 0.7}]]},
+    {"name": "6_double", "car": "moonhawk", "speed": 28, "turns": 2, "label": "DOUBLE CORKSCREW",
+     "cuts": [["chase", {"untilY": -14}], ["driver", {"untilY": 18}], ["underlip", {"untilY": 42, "slow": 0.3}],
+              ["driver", {"untilY": 60, "slow": 0.5}], ["landing", {"untilY": 92, "slow": 0.6}]]}
   ]
 }
