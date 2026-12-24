@@ -19,6 +19,7 @@ QUALITY = {"GraphicOverallQuality": "Ultra", "GraphicMeshQuality": "Ultra", "Gra
            "GraphicClusteredQuality": "Ultra", "GraphicTerrainQuality": "High", "GraphicDynReflectionQuality": "High",
            "GraphicDynMirrorsQuality": "Ultra", "GraphicAnisotropic": 16, "GraphicAntialiasType": "smaa", "GraphicGrassDensity": 1,
            "PostFXSSAOGeneralQuality": "High", "PostFXSSREnabled": True, "PostFXSSRQuality": "High"}
+TRIES = 3  # a take that misses its landing is filmed again
 SAVED = OUT / "graphics_before_filming.json"
 
 def read_graphics():  # getValues() can be stale, so each value is read live
@@ -71,17 +72,20 @@ def shoot(names):
             name = take["name"]
             if names and name not in names:
                 continue
-            for f in FRAMES.glob(f"{name}_*.jpg"):
-                f.unlink()
             shots = [{"cam": T["cameras"][cam], "slow": 1, **o} for cam, o in take["cuts"]]
-            res = run_car(take["car"], stunt, take.get("speed"), timeout=200,
-                          capture={"name": name, "fps": FPS, "rate": T["rate"], "shots": shots, "superSampling": T.get("superSampling", 1)})
-            (BUILD / f"{name}.json").write_text(json.dumps(res))
-            time.sleep(1.5)  # the last frames are still being written
-            lost = res["frames"] - len(list(FRAMES.glob(f"{name}_*.jpg")))
-            if lost > 1:
-                print(f"warning: {name} lost {lost} frames; lower superSampling or rate in trailer.json")
-            print(f"{name}: {res['frames']} frames", describe(res) if take.get("speed") != 0 else "", flush=True)
+            for attempt in range(TRIES):
+                for f in FRAMES.glob(f"{name}_*.jpg"):
+                    f.unlink()
+                res = run_car(take["car"], stunt, take.get("speed"), timeout=200,
+                              capture={"name": name, "fps": FPS, "rate": T["rate"], "shots": shots, "superSampling": T.get("superSampling", 1)})
+                (BUILD / f"{name}.json").write_text(json.dumps(res))
+                time.sleep(1.5)  # the last frames are still being written
+                lost = res["frames"] - len(list(FRAMES.glob(f"{name}_*.jpg")))
+                if lost > 1:
+                    print(f"warning: {name} lost {lost} frames; lower superSampling or rate in trailer.json")
+                print(f"{name}: {res['frames']} frames", describe(res) if take.get("speed") != 0 else "", flush=True)
+                if take.get("speed") == 0 or verdict(res["samples"]) == ("LANDED", take.get("turns", 1)):
+                    break
     finally:
         call("toggle_ui", show=True)
         film_quality(False)

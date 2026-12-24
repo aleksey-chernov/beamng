@@ -258,12 +258,16 @@ function M.start(cfg)
   return 'started'
 end
 
+local function carPose(v) -- centre of gravity, forward and up, as of now
+  local f, u = dirToLocal(vec3(v:getDirectionVector())), dirToLocal(vec3(v:getDirectionVectorUp()))
+  local cg = run.cg or { f = 0, u = 0, r = 0 }
+  return toLocal(vec3(v:getPosition())) + f * cg.f + u * cg.u + f:cross(u) * cg.r, f, u
+end
+
 local function sample()
   local v = getObjectByID(run.vid)
   if not v then return end
-  local f, u = dirToLocal(vec3(v:getDirectionVector())), dirToLocal(vec3(v:getDirectionVectorUp()))
-  local cg = run.cg or { f = 0, u = 0, r = 0 }
-  local p = toLocal(vec3(v:getPosition())) + f * cg.f + u * cg.u + f:cross(u) * cg.r
+  local p, f, u = carPose(v)
   local vel = dirToLocal(vec3(v:getVelocity()))
   local roll = rollOf(f, u)
   if run.lastRoll then
@@ -301,13 +305,18 @@ end
 local function aimCamera(dtSim)
   local shot = run.shot
   local c = shot and shot.cam
-  if not c or c.view or not run.pos then return end
+  local car = getObjectByID(run.vid)
+  if not c or c.view or not run.pos or not car then return end
+  local pos = carPose(car)
   if c.wheelMount then -- offsets in metres (right, forward, up) from the steering wheel's hub
-    local v, prop = getObjectByID(run.vid), wheelProp()
-    local f, u = vec3(v:getDirectionVector()), vec3(v:getDirectionVectorUp())
+    local f, u = vec3(car:getDirectionVector()), vec3(car:getDirectionVectorUp())
     local r = f:cross(u)
-    -- despite its name, the live transform is relative to the car's position
-    local hub = vec3(v:getPosition()) + vec3(prop:getLiveTransformWorld():getColumn(3))
+    if not run.hub then -- found once, then fixed to the car: the wheel itself vibrates
+      -- despite its name, the live transform is relative to the car's position
+      local d = vec3(wheelProp():getLiveTransformWorld():getColumn(3))
+      run.hub = vec3(d:dot(r), d:dot(f), d:dot(u))
+    end
+    local hub = vec3(car:getPosition()) + r * run.hub.x + f * run.hub.y + u * run.hub.z
     local function at(o) return hub + r * o[1] + f * o[2] + u * o[3] end
     local eye, look = at(c.wheelMount), at(c.aim)
     local dir = dirToLocal(look - eye); dir:normalize()
@@ -317,7 +326,7 @@ local function aimCamera(dtSim)
     local v = getObjectByID(run.vid)
     local f, u = dirToLocal(vec3(v:getDirectionVector())), dirToLocal(vec3(v:getDirectionVectorUp()))
     local r = f:cross(u)
-    local function at(o) return run.pos + r * o[1] + f * o[2] + u * o[3] end
+    local function at(o) return pos + r * o[1] + f * o[2] + u * o[3] end
     local eye, look = at(c.mount), at(c.aim)
     local dir = look - eye; dir:normalize()
     return setPose(eye, look, c.fov, math.deg(rollOf(dir, u)))
@@ -329,15 +338,29 @@ local function aimCamera(dtSim)
     eye.z = eye.z + groundZ(eye)
     return setPose(eye, v3(c.look), c.fov)
   end
-  if c.follow then eye.y = eye.y + run.pos.y end
+  if c.follow then eye.y = eye.y + pos.y end
   eye.z = eye.z + groundZ(eye)
   -- a slightly late, eased aim looks like a human operator
-  run.aim = run.aim and run.aim + (run.pos - run.aim) * (1 - math.exp(-dtSim / 0.05)) or vec3(run.pos)
+  run.aim = run.aim and run.aim + (pos - run.aim) * (1 - math.exp(-dtSim / 0.05)) or vec3(pos)
   local fov = c.fov
   if c.frame then -- zoom so that c.frame metres fill the picture height
     fov = clamp(math.deg(2 * math.atan(c.frame / 2 / eye:distance(run.aim))), c.minFov or 12, c.maxFov or 70)
   end
   setPose(eye, run.aim, fov)
+end
+
+-- Aim from inside the camera's own update, which the game runs after the physics step and just before
+-- drawing. Aiming in onUpdate used the car's position from one step earlier, which made close shots shake.
+local function hookCamera()
+  local cam = core_camera.getGlobalCameras().scriptedFree
+  if rawget(cam, 'moviestuntsUpdate') then return end
+  local original = cam.update
+  cam.moviestuntsUpdate = true
+  cam.update = function(self, data)
+    local ext = extensions.moviestunts_corkscrew
+    if ext and ext.aimCamera then ext.aimCamera(data.dtSim or 0) end
+    return original(self, data)
+  end
 end
 
 local function nextShot()
@@ -383,7 +406,7 @@ function M.onUpdate(dtReal, dtSim)
     if run.clock > 3 then
       local v = getObjectByID(run.vid)
       be:setSimulationTimeScale(run.cfg.timeScale or 1)
-      if cap then nextShot() end
+      if cap then hookCamera(); nextShot() end
       v:queueLuaCommand("input.event('parkingbrake', 0, 2); input.event('steering', 0, 2)")
       local vel = site.fwd * run.cfg.speed
       v:applyClusterVelocityScaleAdd(v:getRefNodeId(), 0, vel.x, vel.y, 0)
@@ -401,7 +424,6 @@ function M.onUpdate(dtReal, dtSim)
       if not nextShot() then return finish() end
       shot = run.shot
     end
-    aimCamera(dtSim)
     if run.holdFrames > 0 then -- let the new camera settle before saving frames
       run.holdFrames = run.holdFrames - 1
       run.nextFrameT = run.t
@@ -413,6 +435,10 @@ function M.onUpdate(dtReal, dtSim)
     end
   end
   if run.t >= run.cfg.time then finish() end
+end
+
+function M.aimCamera(dtSim)
+  if run and run.phase == 'fly' and run.cfg.capture then aimCamera(dtSim) end
 end
 
 function M.status()
