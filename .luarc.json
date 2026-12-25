@@ -5,9 +5,9 @@
   "format.enable": false,
   "diagnostics.disable": ["need-check-nil", "inject-field", "undefined-field"],
   "diagnostics.globals": [
-    "be", "castRayStatic", "clamp", "core_camera", "core_environment", "core_forest", "core_terrain",
+    "be", "castRayStatic", "clamp", "commands", "core_camera", "core_environment", "core_forest", "core_terrain",
     "core_trailerRespawn", "core_vehicle_manager", "core_vehicles", "createObject", "createVehiclePaint",
-    "extensions", "getAllVehicles", "getObjectByID", "jsonEncode", "jsonReadFile", "jsonWriteFile",
+    "extensions", "getAllVehicles", "getObjectByID", "getPlayerVehicle", "jsonEncode", "jsonReadFile", "jsonWriteFile",
     "loadJsonMaterialsFile", "map", "quatFromAxisAngle", "quatFromDir", "scenetree", "simTimeAuthority",
     "spawn", "vec3"
   ]

@@ -1,0 +1,116 @@
+{
+  "clip": {
+    "about": "the scene at 30 frames per second, starting 34 s before the flip",
+    "size": [1646, 926],
+    "border": [28, 16, 1600, 900]
+  },
+  "pixels": "Marks and picture are in frames of the clip scaled to 1000 pixels wide",
+  "picture": [17, 10, 972, 547],
+  "lift": 34.05,
+  "landing": 37.7,
+  "crashSound": 37.68,
+  "shots": [
+    {
+      "name": "shot1",
+      "from": 33.7667,
+      "to": 35.6,
+      "focalLength": 1105,
+      "cameraHeight": 0.77,
+      "tryDistances": [8, 14, 22],
+      "trySides": [-3, -6, -10],
+      "secondsAfterPush": [[33.7667, -0.27], [34.05, 0.02]],
+      "trailerAngles": [[34.333, 25], [34.833, 63], [35.6, 93]],
+      "marks": [
+        {
+          "at": 33.833,
+          "points": {
+            "bumperR": [447, 445],
+            "bumperL": [637, 445],
+            "wheelL": [668, 512],
+            "wheelR": [487, 503],
+            "FTL": [768, 230],
+            "FBL": [778, 398],
+            "VP": [1024, 425]
+          }
+        },
+        {
+          "at": 34.333,
+          "points": {
+            "bumperL": [668, 430],
+            "bumperR": [478, 425],
+            "wheelL": [690, 505],
+            "FTL": [736, 150],
+            "FBL": [780, 308],
+            "FTR": [600, 188],
+            "RTL": [858, 152],
+            "VP": [1045, 435]
+          }
+        },
+        {
+          "at": 34.833,
+          "points": {
+            "FTR": [608, 148],
+            "FTL": [730, 117],
+            "FBL": [787, 242],
+            "bumperR": [622, 440],
+            "bumperL": [775, 475],
+            "VP": [1060, 455]
+          }
+        },
+        {
+          "at": 35.5,
+          "points": {
+            "FTR": [607, 318],
+            "FTL": [728, 296],
+            "FBL": [765, 315],
+            "nose": [725, 545],
+            "VP": [1030, 530]
+          }
+        }
+      ]
+    },
+    {
+      "name": "shot2",
+      "from": 35.6,
+      "to": 40.2,
+      "focalLength": 950,
+      "cameraHeight": 0.9,
+      "tryDistances": [20, 50, 90],
+      "trySides": [0, 2],
+      "trailerAngles": [[35.6, 87], [36.75, 98], [37.0, 110], [37.5, 148], [37.7, 172]],
+      "secondsAfterLanding": [[38.1, 0.4], [40.2, 2.5]],
+      "marks": [
+        {
+          "at": 35.7,
+          "points": {
+            "RTR": [468, 270],
+            "RTL": [491, 270],
+            "FTR": [468, 376],
+            "FTL": [491, 376],
+            "VP": [497, 418]
+          }
+        },
+        {
+          "at": 36.7,
+          "points": {
+            "RTR": [466, 222],
+            "RTL": [505, 222],
+            "FTR": [466, 373],
+            "FTL": [505, 373],
+            "VP": [500, 418]
+          }
+        },
+        {
+          "at": 40.0,
+          "points": {
+            "RBR": [372, 307],
+            "RBL": [508, 307],
+            "RTR": [369, 432],
+            "RTL": [512, 437],
+            "VP": [497, 412]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -14,5 +14,5 @@ id = "test"
 name = "tests"
 language = "system"
 entry = "uv run pytest -q"
-files = '\.(py|json)$'
+files = '\.(py|json|lua)$'
 pass_filenames = false

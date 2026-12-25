@@ -1,4 +1,5 @@
-# Videos, frames and film clips stay on this machine
+# Film clips you measure from (refs/) and everything the stunts produce (out/) stay on this machine
+refs/
 out/
 *.rpl
 *.mp4

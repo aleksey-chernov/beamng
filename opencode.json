@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "formatter": {
+    "ruff": { "disabled": true },
+    "uv": { "disabled": true },
+    "repo": {
+      "command": ["uv", "run", "python", "tools/format.py"],
+      "extensions": [".py", ".lua"]
+    }
+  }
+}
