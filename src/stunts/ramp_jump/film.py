@@ -2,6 +2,7 @@
 
 from stunts.ramp_jump import flight
 from stunts.ramp_jump.cars import load_cars
+from stunts.ramp_jump.flight import line_of
 from stunts.ramp_jump.landing import describe, landed
 from stunts.ramp_jump.takes import is_title, must_land, recording_path
 from stunts.studio import frames, game, graphics, paths
@@ -49,7 +50,7 @@ def _film_once(stunt: str, plan: dict, trailer: dict, take: dict) -> dict:
         load_cars()[car],
         take["speed"] if "speed" in take else plan["speeds"][car],
         timeout=TIMEOUT,
-        offsetX=take.get("offsetX", 0),
+        **({"offsetX": take["offsetX"]} if "offsetX" in take else line_of(plan, car)),
         capture=_capture(stunt, trailer, take),
     )
     paths.save(recording_path(stunt, take), recording)

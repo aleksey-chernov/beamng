@@ -76,7 +76,8 @@ it. The marks belong to one recording: `compare` checks the size and length of y
 
 ### What is real and what is staged
 
-- **Corkscrew and bus:** the roll comes only from the shape of the ramp. Until 5 m before it, the vehicle is held at its
+- **Corkscrew and bus:** the roll comes only from the ramp. The Burnside and the pickup take it left of the centre and
+  steer slightly left on the twist. Until 5 m before it, the vehicle is held at its
   speed and on the centreline, as if by a tow cable. The bus pulls away from a standstill with its engine running, but the
   tow does most of the work.
 - **Deliberate failures:** the corkscrew's last car is too fast. The first bus is too slow, the second 1.3 m off centre.

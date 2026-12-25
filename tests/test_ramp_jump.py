@@ -5,11 +5,14 @@ from stunts.ramp_jump import takes
 from stunts.ramp_jump.cars import load_cars
 from stunts.ramp_jump.film import CATCH_UP, _capture
 from stunts.ramp_jump.landing import describe, landed
-from stunts.ramp_jump.tune import _parse_request, filming_time_scale
+from stunts.ramp_jump.tune import filming_time_scale, parse_request
 from stunts.studio import paths
 from stunts.studio.errors import StuntError
 
 STUNTS = ["corkscrew", "bus"]
+
+
+PLAN = {"speeds": {"covet": 24.9}, "lines": {"covet": [-0.6, 0.1]}}
 
 
 def jump(roll: float, pitch: float = 0) -> dict:
@@ -58,12 +61,22 @@ def test_trailer_uses_known_cameras_cars_and_speeds(stunt):
 
 
 def test_tuning_accepts_an_untuned_car_only_with_a_speed():
-    tuned = {"covet": 24.9}
-    assert _parse_request("covet", tuned) == ("covet", None)
-    assert _parse_request("van=26.5", tuned) == ("van", 26.5)
-    for wrong in ["van", "covet=fast", "spaceship=9"]:
+    assert parse_request("covet", PLAN) == (
+        "covet",
+        24.9,
+        {"offsetX": -0.6, "steerLeft": 0.1},
+        True,
+    )
+    assert parse_request("van=26.5", PLAN) == ("van", 26.5, {"offsetX": 0, "steerLeft": 0}, False)
+    assert parse_request("covet=25@-0.5,0.2", PLAN) == (
+        "covet",
+        25,
+        {"offsetX": -0.5, "steerLeft": 0.2},
+        False,
+    )
+    for wrong in ["van", "covet=fast", "covet=25@1", "spaceship=9"]:
         with pytest.raises(StuntError):
-            _parse_request(wrong, tuned)
+            parse_request(wrong, PLAN)
 
 
 @pytest.mark.parametrize("stunt", STUNTS)

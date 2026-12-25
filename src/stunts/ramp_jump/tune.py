@@ -1,5 +1,7 @@
 """Sends cars over the ramp without filming, to find the speed at which each one lands."""
 
+from typing import NamedTuple
+
 from stunts.ramp_jump import flight
 from stunts.ramp_jump.cars import check_known, load_cars
 from stunts.ramp_jump.film import CATCH_UP
@@ -8,23 +10,34 @@ from stunts.studio import game, paths
 from stunts.studio.errors import StuntError
 
 
+class Request(NamedTuple):
+    car: str
+    speed: float
+    line: dict
+    is_tuned: bool
+
+
 def tune(stunt: str, requests: list[str], live: bool) -> None:
-    """Each request is a car, for its tuned speed, or car=speed."""
+    """Each request is a car, for its tuned speed and steering, or car=speed, or car=speed@offsetX,steerLeft."""
     plan = paths.load(stunt, "stunt.json")
-    tuned = plan["speeds"]
-    requests = requests or list(tuned)
-    flights = [_parse_request(request, tuned) for request in requests]
+    requests = requests or list(plan["speeds"])
+    flights = [parse_request(request, plan) for request in requests]
     # flights differ slightly at normal speed, so they are judged at the speed used for filming
     time_scale = 1 if live else filming_time_scale(paths.load(stunt, "trailer.json"))
 
     game.load_extension(flight.EXTENSION)
     cars, missed = load_cars(), []
-    for request, (car, speed) in zip(requests, flights, strict=True):
-        flown_speed = tuned[car] if speed is None else speed
-        recording = flight.fly(plan, cars[car], flown_speed, timeScale=time_scale)
-        print(f"{request:14}", describe(recording), flush=True)
-        if speed is None and not landed(recording):
-            missed.append(car)
+    for text, request in zip(requests, flights, strict=True):
+        recording = flight.fly(
+            plan,
+            cars[request.car],
+            request.speed,
+            **request.line,
+            timeScale=time_scale,
+        )
+        print(f"{text:20}", describe(recording), flush=True)
+        if request.is_tuned and not landed(recording):
+            missed.append(request.car)
     if missed:
         raise StuntError(f"Missed the landing at the tuned speed: {', '.join(missed)}")
 
@@ -33,14 +46,18 @@ def filming_time_scale(trailer: dict) -> float:
     return trailer["rate"] * CATCH_UP / trailer["fps"]
 
 
-def _parse_request(request: str, tuned: dict) -> tuple[str, float | None]:
-    car, _, speed = request.partition("=")
+def parse_request(text: str, plan: dict) -> Request:
+    car, _, values = text.partition("=")
     check_known([car])
-    if speed:
+    line = flight.line_of(plan, car)
+    if values:
+        speed, _, tried = values.partition("@")
         try:
-            return car, float(speed)
+            if tried:
+                line = dict(zip(line, map(float, tried.split(",")), strict=True))
+            return Request(car, float(speed), line, is_tuned=False)
         except ValueError:
-            raise StuntError(f"{request}: the speed must be a number in m/s") from None
-    if car not in tuned:
+            raise StuntError(f"{text}: write it as {car}=25 or {car}=25@-0.6,0.1") from None
+    if car not in plan["speeds"]:
         raise StuntError(f"{car} has no tuned speed for this stunt. Try one, such as {car}=25")
-    return car, None
+    return Request(car, plan["speeds"][car], line, is_tuned=True)

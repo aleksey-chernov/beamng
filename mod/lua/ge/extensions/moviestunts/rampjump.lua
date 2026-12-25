@@ -26,6 +26,7 @@ local MEASURE_CENTRE_OF_GRAVITY = [[
   local c = obj:calcCenterOfGravity(false) - obj:getPosition()
   obj:queueGameEngineLua(string.format('extensions.moviestunts_rampjump.onCg(%d,%f,%f,%f)', obj:getId(), c.x, c.y, c.z))
 ]]
+local STEER = "input.event('steering', %f, 2)" -- 1 is full lock to the right
 local RELEASE_CONTROLS = "input.event('parkingbrake', 0, 2); input.event('steering', 0, 2)"
 local FULL_THROTTLE = "input.event('throttle', 1, 2)"
 local NO_THROTTLE = "input.event('throttle', 0, 2)"
@@ -66,8 +67,9 @@ function M.clear()
   be:setPhysicsRunning(true)
 end
 
--- cfg: { site, ramp, runUp, speed, duration, car = { model, config, refOffsetX, yaw }, launch, offsetX, timeScale,
--- capture }. offsetX is metres right of the centreline. timeScale: flights differ slightly between normal speed and
+-- cfg: { site, ramp, runUp, speed, duration, car = { model, config, refOffsetX, yaw }, launch, offsetX, steerLeft,
+-- timeScale, capture }. offsetX is metres right of the centreline. steerLeft is how far the wheel is turned while the
+-- deck twists, 1 being full lock: the left side of the deck rises more, so it adds roll. timeScale: flights differ slightly between normal speed and
 -- slow motion, so tune at filming speed.
 function M.start(cfg)
   stopFilming()
@@ -211,6 +213,17 @@ local function tow(vehicle, now, dtSim)
   vehicle:applyClusterVelocityScaleAdd(vehicle:getRefNodeId(), 1, change.x, change.y, 0)
 end
 
+local function steerOnRamp(vehicle, now)
+  local steerLeft, shape = run.cfg.steerLeft or 0, run.cfg.ramp
+  if steerLeft == 0 then return end
+  local twistStart = shape.climb - (shape.overlap or 0)
+  local isTwisting = now.y > twistStart and now.y < run.ramp.lip.y
+  if isTwisting ~= (run.isSteering or false) then
+    run.isSteering = isTwisting
+    vehicle:queueLuaCommand(STEER:format(isTwisting and -steerLeft or 0))
+  end
+end
+
 local function finish()
   be:setSimulationTimeScale(1)
   stopFilming()
@@ -229,7 +242,9 @@ end
 
 local function fly(vehicle, dtReal, dtSim)
   run.t = run.t + dtSim
-  tow(vehicle, record(vehicle), dtSim)
+  local now = record(vehicle)
+  tow(vehicle, now, dtSim)
+  steerOnRamp(vehicle, now)
   local isFilmed = run.filming and not filming.update(run, dtReal)
   if isFilmed or run.t >= run.cfg.duration then finish() end
 end
