@@ -14,6 +14,9 @@ local TAKE_ON, RESUME_ON = 3, 5
 local SLOWEST = 0.01
 local FAR_AWAY = 0.3 -- seconds before the next picture in which the game may run at full speed
 local NEAR_SPEED = 0.35
+-- The push starts on a game update. Small steps around it make it start at the same moment in every run.
+local PUSH_SPEED = 0.1
+local AROUND_PUSH = 0.1 -- seconds before and after
 
 local DOWN = vec3(0, 0, -1)
 local SPAWN_RAY_HEIGHT, SPAWN_RAY_LENGTH = 60, 200
@@ -233,6 +236,10 @@ local function finish()
   run.phase = 'done'
 end
 
+local function fastestNow()
+  return math.abs(run.t - run.cfg.pushAt) < AROUND_PUSH and PUSH_SPEED or 1
+end
+
 local function film(dtReal)
   run.clock = run.clock + dtReal
   pictures.measureUpdate(run.pictures, dtReal)
@@ -241,7 +248,8 @@ local function film(dtReal)
     finish()
   elseif not run.pictures.stoppedFor then
     local timeLeft = due - run.t
-    pictures.approach(run.pictures, timeLeft, SLOWEST, timeLeft > FAR_AWAY and 1 or NEAR_SPEED)
+    local fastest = math.min(fastestNow(), timeLeft > FAR_AWAY and 1 or NEAR_SPEED)
+    pictures.approach(run.pictures, timeLeft, SLOWEST, fastest)
   elseif pictures.expose(run.pictures, run.clock, run.t) then
     run.picture = run.picture + 1
   end
@@ -264,6 +272,8 @@ function M.onUpdate(dtReal, dtSim)
     film(dtReal)
   elseif run.t > run.cfg.duration then
     finish()
+  else
+    be:setSimulationTimeScale(fastestNow())
   end
 end
 

@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from stunts import ramp_jump, truckflip
-from stunts.studio import game, graphics, paths, reference, scout
+from stunts.studio import game, graphics, paths, reference, scout, window
 from stunts.studio.errors import StuntError
 from stunts.studio.takes import choose
 
@@ -66,6 +66,11 @@ def solve(args) -> None:
         on_set("truckflip", args.switch_level)
         truckflip.fly("truckflip")
     truckflip.solve("truckflip")
+
+
+def restore(_args) -> None:
+    window.restore()
+    graphics.restore()
 
 
 def stills(args) -> None:
@@ -135,7 +140,7 @@ def main() -> None:
     sub.add_argument("code")
 
     command(
-        lambda _: graphics.restore(), "undo Ultra after an interrupted shoot", "restore-graphics"
+        restore, "undo Ultra and the window size after an interrupted shoot", "restore-graphics"
     )
     command(
         lambda _: game.disable_mcp(),

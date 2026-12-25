@@ -5,7 +5,7 @@ import time
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
-from stunts.studio import game, paths
+from stunts.studio import game, paths, window
 from stunts.studio.errors import GameNotAnswering, StuntError
 
 FILM_QUALITY = {
@@ -67,7 +67,8 @@ def _hidden_ui():
 @contextmanager
 def filming(draft: bool):
     """A draft keeps the player's graphics settings, which is much quicker."""
-    with nullcontext() if draft else film_quality(), _hidden_ui():
+    quality = nullcontext() if draft else film_quality()
+    with quality, window.filming_size(), _hidden_ui():  # applying settings also moves the window
         yield
 
 
