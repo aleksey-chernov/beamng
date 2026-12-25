@@ -241,7 +241,8 @@ end
 
 -- cfg: { site = {x, y, heading}, ramp = {...}, car = {model, config, refOffsetX, yaw = degrees to straighten a model that spawns crooked}, speed, runUp, time, capture }
 -- timeScale: flights differ slightly between normal speed and slow motion, so tune at filming speed.
--- capture: { name, fps, rate = frames saved per real second, shots = { { cam = {...}, untilY, untilT, slow } } }; shots are cut together in one take.
+-- launch: accelerate from a standstill, see tow(). offsetX: metres right of the centreline.
+-- capture: { name, fps, rate = frames saved per real second, shots = { { cam = {...}, untilY, untilT, untilV, lasts, slow, skip } } }; shots are cut together in one take.
 function M.start(cfg)
   removeCar()
   be:setSimulationTimeScale(1)
@@ -249,7 +250,7 @@ function M.start(cfg)
   for _, id in ipairs(cfg.removeVehicles or {}) do local v = getObjectByID(id); if v then v:delete() end end
   ensureRamp(cfg)
   run = { cfg = cfg, phase = 'settle', clock = 0, frame = 0, t = 0, turns = 0, samples = {}, cuts = {}, frameTimes = {}, lastSave = 0 }
-  local start = vec3(cfg.car.refOffsetX or 0, -cfg.runUp, 0)
+  local start = vec3((cfg.car.refOffsetX or 0) + (cfg.offsetX or 0), -cfg.runUp, 0)
   start.z = groundZ(start) + 0.5
   local v = core_vehicles.spawnNewVehicle(cfg.car.model, {
     config = cfg.car.config, pos = toWorld(start), 
@@ -311,7 +312,7 @@ local STOPPED = 0.0001   -- time scale while a picture is taken
 local RUN_FACTOR = 2     -- run faster between pictures to make up for the stops
 local function aimCamera(dtSim)
   local shot = run.shot
-  local c = shot and shot.cam
+  local c = shot and not shot.skip and shot.cam
   local car = getObjectByID(run.vid)
   if not c or c.view or not run.pos or not car then return end
   local pos = carPose(car)
@@ -384,7 +385,9 @@ local function nextShot()
   if not run.shot then return false end
   run.aim, run.shotT, run.holdFrames = nil, run.t, 8
   table.insert(run.cuts, { frame = run.frame, t = run.t })
-  if run.shot.cam.view then
+  if run.shot.skip then
+    -- the previous camera stays
+  elseif run.shot.cam.view then
     core_camera.exitCinematicCamera()
     core_camera.setByName(0, run.shot.cam.view, false)
   else
@@ -395,14 +398,31 @@ local function nextShot()
 end
 
 -- Hold the car at its speed and on the centreline until just before the ramp, like a tow cable.
-local function tow()
+-- With cfg.launch, a list of { speed, acceleration }, it pulls away from a standstill instead: each
+-- acceleration applies until that speed is reached. The engine runs too, so the vehicle moves like
+-- a driven one, but the cable does most of the work.
+local function tow(dtSim)
   local s = run.samples[#run.samples]
   if run.cfg.speed == 0 or not s or run.released then return end
-  if s.y > TOW_END then run.released = true return end
   local v = getObjectByID(run.vid)
+  if s.y > TOW_END then
+    run.released = true
+    if run.cfg.launch then v:queueLuaCommand("input.event('throttle', 0, 2)") end
+    return
+  end
+  local limit, target = 0.1, run.cfg.speed
+  if run.cfg.launch then
+    run.target = run.target or 0
+    for _, step in ipairs(run.cfg.launch) do
+      if run.target < step[1] then run.target = math.min(step[1], run.target + step[2] * dtSim) break end
+    end
+    target, limit = run.target, 0.25
+  end
+  local goalX = run.cfg.offsetX or 0
+  run.drift = clamp((run.drift or 0) + (goalX - s.x) * 1.5 * dtSim, -0.6, 0.6) -- the road slopes sideways
   -- small corrections only: the measured speed lags the push by a few frames
-  local dv = site.fwd * clamp((run.cfg.speed - s.vy) * 0.08, -0.1, 0.1)
-    + site.right * clamp((clamp(-s.x, -0.5, 0.5) - s.vx) * 0.08, -0.05, 0.05)
+  local dv = site.fwd * clamp((target - s.vy) * 0.08, -limit, limit)
+    + site.right * clamp((clamp(goalX - s.x, -0.5, 0.5) + run.drift - s.vx) * 0.08, -0.05, 0.05) * math.min(1, target / 5)
   v:applyClusterVelocityScaleAdd(v:getRefNodeId(), 1, dv.x, dv.y, 0)
 end
 
@@ -412,6 +432,7 @@ local function captureFrame(cap, dtReal)
   local slow = run.shot.slow or 1
   local full = cap.rate * RUN_FACTOR * slow / cap.fps
   run.dtReal = run.dtReal and run.dtReal * 0.8 + math.min(dtReal, 0.1) * 0.2 or 0.03
+  if run.shot.skip then be:setSimulationTimeScale(full) return end -- drive on without filming
   if run.holdFrames > 0 then -- let the new camera settle before saving frames
     run.holdFrames = run.holdFrames - 1
     run.nextFrameT = run.t
@@ -457,8 +478,12 @@ function M.onUpdate(dtReal, dtSim)
       be:setSimulationTimeScale(run.cfg.timeScale or 1)
       if cap then hookCamera(); nextShot() end
       v:queueLuaCommand("input.event('parkingbrake', 0, 2); input.event('steering', 0, 2)")
-      local vel = site.fwd * run.cfg.speed
-      v:applyClusterVelocityScaleAdd(v:getRefNodeId(), 0, vel.x, vel.y, 0)
+      if run.cfg.launch then
+        v:queueLuaCommand("input.event('throttle', 1, 2)")
+      else
+        local vel = site.fwd * run.cfg.speed
+        v:applyClusterVelocityScaleAdd(v:getRefNodeId(), 0, vel.x, vel.y, 0)
+      end
       run.phase = 'fly'
     end
     return
@@ -466,10 +491,12 @@ function M.onUpdate(dtReal, dtSim)
 
   run.t = run.t + dtSim
   sample()
-  tow()
+  tow(dtSim)
   if cap then
     local shot = run.shot
-    if (shot.untilY and run.pos.y > shot.untilY) or (shot.untilT and run.t > shot.untilT) then
+    if (shot.untilY and run.pos.y > shot.untilY) or (shot.untilT and run.t > shot.untilT)
+      or (shot.lasts and run.t - run.shotT > shot.lasts)
+      or (shot.untilV and run.samples[#run.samples].vy > shot.untilV) then
       if not nextShot() then return finish() end
       shot = run.shot
     end

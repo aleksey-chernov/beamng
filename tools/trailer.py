@@ -64,7 +64,8 @@ def film_quality(on):
 def shoot(names):
     FRAMES.mkdir(parents=True, exist_ok=True)
     BUILD.mkdir(parents=True, exist_ok=True)
-    stunt = {**load_stunt(), "time": 12}
+    stunt = load_stunt()
+    stunt["time"] = max(12, stunt["time"] + 3)
     prepare()
     film_quality(True)
     call("toggle_ui", show=False)
@@ -73,11 +74,12 @@ def shoot(names):
             name = take["name"]
             if names and name not in names:
                 continue
-            shots = [{"cam": T["cameras"][cam], "slow": 1, **o} for cam, o in take["cuts"]]
+            shots = [{"skip": True, **o} if cam == "skip" else {"cam": T["cameras"][cam], "slow": 1, **o} for cam, o in take["cuts"]]
+            extra = {k: take[k] for k in ("offsetX",) if k in take}
             for attempt in range(TRIES):
                 for f in FRAMES.glob(f"{name}_*.jpg"):
                     f.unlink()
-                res = run_car(take["car"], stunt, take.get("speed"), timeout=200,
+                res = run_car(take["car"], stunt, take.get("speed"), timeout=250, **extra,
                               capture={"name": name, "fps": FPS, "rate": T["rate"], "shots": shots, "superSampling": T.get("superSampling", 1)})
                 (BUILD / f"{name}.json").write_text(json.dumps(res))
                 time.sleep(1.5)  # the last frames are still being written
@@ -104,6 +106,15 @@ def text(s, size, y, start, end, x="(w-text_w)/2", color="white"):
 GRADE = (f"crop=iw:trunc(iw*{H}/{W}/2)*2,scale={W}:{H}:flags=lanczos,eq=contrast=1.10:saturation=1.10:brightness=-0.015,"
          "colorbalance=rs=-0.05:bs=0.07:rh=0.06:bh=-0.07,vignette=PI/5,noise=alls=4:allf=t,unsharp=5:5:0.5,format=yuv420p")
 
+def speedometer(name, res):
+    """Commands that update the speed shown in the picture, three frames at a time."""
+    import numpy as np
+    t = [p["t"] for p in res["samples"]]
+    v = np.interp(res["frameTimes"], t, [(p["vx"]**2 + p["vy"]**2 + p["vz"]**2) ** 0.5 * 3.6 for p in res["samples"]])
+    (BUILD / f"{name}.speed").write_text("".join(f"{i / FPS:.3f} drawtext@speed reinit 'text={v[i]:.0f} KM/H';\n" for i in range(0, len(v), 3)))
+    return (f"sendcmd=f={name}.speed,drawtext@speed=fontfile='{FONT}':text='0 KM/H':fontsize=40:fontcolor=0xFFB347:x=w-text_w-90:y=h-95"
+            ":shadowx=2:shadowy=2:shadowcolor=black@0.5")
+
 def grade(take, res):
     vf, n = GRADE, res["frames"]
     if take.get("speed") == 0:  # the title shot
@@ -111,10 +122,13 @@ def grade(take, res):
         vf += ",fade=t=in:d=0.6"
     else:
         kmh = round(max(s["vy"] for s in res["samples"] if s["y"] < 0) * 3.6)
-        vf += "," + text(take["label"], 46, "h-125", 0.25, 2.6, x="90") + "," + text(f"{kmh} KM/H", 28, "h-70", 0.45, 2.6, x="92", color="0xFFB347")
+        if T.get("speedometer"):
+            vf += "," + text(take["label"], 46, "h-100", 0.25, 2.8, x="90") + "," + speedometer(take["name"], res)
+        else:
+            vf += "," + text(take["label"], 46, "h-125", 0.25, 2.6, x="90") + "," + text(f"{kmh} KM/H", 28, "h-70", 0.45, 2.6, x="92", color="0xFFB347")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(FRAMES / f"{take['name']}_%04d.jpg"),
                     "-vf", vf, "-frames:v", str(n), "-c:v", "libx264", "-preset", "medium", "-threads", "4", "-crf", "21",
-                    str(BUILD / f"{take['name']}.mp4")], check=True)
+                    str(BUILD / f"{take['name']}.mp4")], check=True, cwd=BUILD)
 
 def score(takes, total):
     """Synthesised soundtrack: drone and pulse, engine and wind, hits on cuts and landings."""
@@ -156,7 +170,11 @@ def score(takes, total):
         land = off + frame_at(res, take, next(p["t"] for p in s if p["y"] > res["lip"]["y"] + 10 and p["damage"] > off_dmg + 50)) / FPS
         a, b = int(off * sr), int(lift * sr)
         n = max(b - a, 1); u = np.arange(n) / sr
-        phase = 2 * np.pi * np.cumsum(np.linspace(62, 96, n)) / sr
+        hz = np.linspace(62, 96, n)
+        if "frameTimes" in res:  # the engine note follows the speed
+            v = np.interp(res["frameTimes"], [p["t"] for p in s], [p["vy"] for p in s])
+            hz = 42 + 1.6 * np.interp(u, np.arange(len(v)) / FPS, v)
+        phase = 2 * np.pi * np.cumsum(hz) / sr
         eng = sum(np.sin(phase * h + h) / h for h in (1, 1.5, 2, 3, 4.5)) * (1 + 0.25 * np.sin(phase / 2))
         eng = low(eng + 0.5 * rng.normal(size=n), 900) * np.minimum(1, u / 0.15) * np.minimum(1, (n / sr - u) / 0.08)
         add(off, eng, 0.13)

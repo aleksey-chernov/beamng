@@ -29,6 +29,8 @@ def run_car(car, stunt, speed=None, timeout=120, **extra):
     result.unlink(missing_ok=True)
     cfg = {k: stunt[k] for k in ("site", "ramp", "runUp", "time")}
     cfg.update(car=load_cars()[car], speed=stunt["speeds"][car] if speed is None else speed, **extra)
+    if "launch" in stunt and cfg["speed"]:  # stages given as fractions of the final speed
+        cfg.setdefault("launch", [[f * cfg["speed"], accel] for f, accel in stunt["launch"]])
     (WORK / "config.json").write_text(json.dumps(cfg))
     out = lua(f'return {EXT}.startFile("moviestunts/config.json")')
     if out != "started":
