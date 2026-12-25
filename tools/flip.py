@@ -1,7 +1,8 @@
 """The Dark Knight truck flip. The game must be running west_coast_usa.
 
   py -3.12 tools/flip.py fly [shot...]     test flight of each shot without filming (for match_film.py)
-  py -3.12 tools/flip.py shoot [shot...]   film each shot with the solved cameras
+  py -3.12 tools/flip.py shoot [shot...]   film each shot with the solved cameras, quickly
+  py -3.12 tools/flip.py final [shot...]   the same on Ultra graphics; then run tools/flip_edit.py
 """
 import json, os, pathlib, sys, time
 from bng import lua, call
@@ -30,9 +31,7 @@ def verdict(r):
     ok = e["truck"]["uz"] < -0.8 and e["trailer"]["uz"] < -0.8 and e.get("coupled") and side < 3
     return f"{'ON ITS ROOF' if ok else 'FAILED'} truck uz {e['truck']['uz']:.2f} trailer uz {e['trailer']['uz']:.2f} coupled {e.get('coupled')} sideways {side:.1f} m"
 
-if __name__ == "__main__":
-    mode, names = sys.argv[1], sys.argv[2:]
-    stunt = json.loads((ROOT / "stunts/truckflip/stunt.json").read_text())
+def main(mode, names, stunt):
     lua('extensions.reload("moviestunts_truckflip") return 1')
     for name, site in stunt["sites"].items():
         if names and name not in names: continue
@@ -42,7 +41,24 @@ if __name__ == "__main__":
             for f in (USER / "frames").glob(f"{name}_*.jpg"): f.unlink()
             cfg["capture"] = {**shot, "rate": 6, "superSampling": int(os.environ.get("SS", "1"))}
             call("toggle_ui", show=False)
-        try: r = run(cfg, 170 if mode == "shoot" else 25)
+        try: r = run(cfg, 290 if mode == "shoot" else 25)
         finally: call("toggle_ui", show=True)
         if mode == "fly": (ROOT / f"out/flight_{name}.json").write_text(json.dumps(r))
+        if mode == "shoot":
+            time.sleep(2)  # the last pictures are still being written
+            lost = len(shot["frames"]) - len(list((USER / "frames").glob(f"{name}_*.jpg")))
+            if lost: print(f"warning: {name} lost {lost} pictures; use a lower SS")
         print(name, verdict(r), "pictures", len(r.get("times") or []), flush=True)
+
+if __name__ == "__main__":
+    mode, names = sys.argv[1], sys.argv[2:]
+    stunt = json.loads((ROOT / "stunts/truckflip/stunt.json").read_text())
+    final = mode == "final"
+    if final:  # Ultra graphics and anti-aliased pictures; the player's settings are restored afterwards
+        from trailer import film_quality
+        film_quality(True)
+        mode = "shoot"
+        os.environ.setdefault("SS", "4")
+    try: main(mode, names, stunt)
+    finally:
+        if final: film_quality(False)

@@ -50,7 +50,7 @@ SHOT1 = [
 SHOT2 = [
     (35.7, 88, {"RTR": (468, 270), "RTL": (491, 270), "FTR": (468, 376), "FTL": (491, 376), "VP": (497, 418)}),
     (36.7, 98, {"RTR": (466, 222), "RTL": (505, 222), "FTR": (466, 373), "FTL": (505, 373), "VP": (500, 418)}),
-    (40.0, None, {"RBR": (385, 307), "RBL": (490, 307), "RTR": (368, 430), "RTL": (512, 437), "VP": (497, 412)})]
+    (40.0, None, {"RBR": (372, 307), "RBL": (508, 307), "RTR": (369, 432), "RTL": (512, 437), "VP": (497, 412)})]
 
 def smooth_map(x, xs, ys):
     """Monotone cubic through the points: film time to simulated time without jumps in speed."""

@@ -8,6 +8,7 @@ Famous film car stunts, rebuilt as scripts and run on BeamNG's soft-body physics
 |---|---|---|
 | Corkscrew jump | The Man with the Golden Gun (1974) | Five cars do a full 360° roll off a wooden ramp on a desert highway |
 | Bus corkscrew | (our own) | A 12 m city bus does a full roll off a giant ramp at 131 km/h, after two staged failures |
+| Truck flip | The Dark Knight (2008) | A semi goes end over end; both cameras solved from the film |
 
 ## Requirements
 
@@ -86,3 +87,20 @@ The trailer ends with a deliberate crash (`"crash": true` in `trailer.json`): at
 too far to land. A clean double roll was tried at several speeds and did not land repeatably.
 
 Each jump in the trailer is one continuous take; the cameras are switched while it happens.
+
+## The truck flip
+
+Runs on West Coast USA at midnight, and uses only what ships with the game.
+
+```powershell
+py -3.12 tools/flip.py fly        # test flights
+py -3.12 tools/match_film.py      # solve the cameras against them
+py -3.12 tools/flip.py final      # film on Ultra (use shoot for a quick version)
+py -3.12 tools/flip_edit.py       # out/truckflip.mp4, and a comparison with the film
+```
+
+- `tools/match_film.py` holds points measured by eye in frames of the film. It finds the moment the game's truck
+  is at the same angle, then the camera position, direction and lens that put the truck on those points.
+- `stunts/truckflip/stunt.json`: a spot on the street for each shot, the truck, hidden lights and a stand-in tower.
+- The film used a piston under the trailer. Here a 0.12 s push swings the whole rig around its front bumper.
+- The comparison needs your own clip in `out/ref/`. Film footage never goes into git.

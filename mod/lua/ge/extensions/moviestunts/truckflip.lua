@@ -18,7 +18,7 @@ local function toStreet(d) return {d:dot(run.right), d:dot(run.fwd), d.z} end
 local function toWorld(p) return run.o + run.right * p[1] + run.fwd * p[2] + vec3(0, 0, p[3]) end
 
 -- Hidden film lights { x, y, z, radius, intensity, red, green, blue } and stand-in buildings
--- { shape, x, y, z, scale, yaw }, in street coordinates.
+-- { shape, x, y, z, scale }, in street coordinates.
 local function dressSet(cfg)
   local old = scenetree.findObject('truckflip_set')
   if old then old:delete() end
@@ -43,9 +43,11 @@ local function dressSet(cfg)
     o:setField('shapeName', 0, b.shape)
     o:setField('collisionType', 0, 'None')
     o:registerObject('')
-    local r = quatFromAxisAngle(vec3(0, 0, 1), math.rad(b.yaw or 0))
-    local p = toWorld({b.x, b.y, b.z})
-    o:setPosRot(p.x, p.y, p.z, r.x, r.y, r.z, r.w)
+    -- the map's buildings are modelled at their place on the map, so move them by their middle
+    local box = o:getObjBox()
+    local mid = (vec3(box.minExtents) + vec3(box.maxExtents)) * 0.5
+    local p = toWorld({b.x, b.y, b.z}) - vec3(mid.x, mid.y, box.minExtents.z) * b.scale
+    o:setPosition(p)
     o:setScale(vec3(b.scale, b.scale, b.scale))
     group:addObject(o)
   end
@@ -79,21 +81,22 @@ end
 
 -- The piston's cloud of steam: a burst from under the trailer that trails off as it rises.
 local STEAM = [[
-  local low, high = {}, {}
-  for _, n in pairs(v.data.nodes) do
-    local p = v.data.nodes[n.cid].pos
-    if p.y > -4 and p.y < 2 then if p.z < 0.2 then low[#low + 1] = n.cid elseif p.z > 2 then high[#high + 1] = n.cid end end
-  end
-  local left, old = 1.6, updateGFX
-  if #low > 0 and #high > 0 then
-    updateGFX = function(dt)
-      old(dt)
-      left = left - dt
-      if left > 0 and dt > 0 then
-        for i = 1, 3 do obj:addParticleByNodesRelative(low[math.random(#low)], high[math.random(#high)], -3 - math.random() * 4, 48, 0.6, 1) end
-      end
+  if not steamLow then
+    steamLow, steamHigh = {}, {}
+    for _, n in pairs(v.data.nodes) do
+      local p = n.pos
+      if p.y > 3 and p.y < 9 then if p.z < 1.2 then table.insert(steamLow, n.cid) elseif p.z > 3 then table.insert(steamHigh, n.cid) end end
     end
   end
+  for i = 1, %d do obj:addParticleByNodesRelative(steamLow[math.random(#steamLow)], steamHigh[math.random(#steamHigh)], -2 - math.random() * 5, %d, 0.5, 2) end
+]]
+
+local DUST = [[
+  if not dustTop then
+    dustTop, dustLow = {}, {}
+    for _, n in pairs(v.data.nodes) do table.insert(n.pos.z > 3 and dustTop or dustLow, n.cid) end
+  end
+  for i = 1, %d do obj:addParticleByNodesRelative(dustTop[math.random(#dustTop)], dustLow[math.random(#dustLow)], math.random() * 3, 81, 0.8, 1) end
 ]]
 
 local PUSH = [[
@@ -178,7 +181,7 @@ local function finish()
   be:setSimulationTimeScale(1)
   if run.shot then core_camera.exitCinematicCamera() run.shot = nil end
   local road = {} -- height of the street along the run, for placing cameras
-  for y = -60, 160, 5 do
+  for y = -60, 240, 5 do
     local row = {y}
     for _, x in ipairs({0, -6, -2}) do
       local p = toWorld({x, y, 12})
@@ -220,7 +223,7 @@ function M.onUpdate(dtReal, dtSim)
         core_camera.setByName(0, 'scriptedFree', false, {pos = toWorld({0, 0, 3}), locked = true})
       end
       for _, v in ipairs({truck, trailer}) do
-        v:queueLuaCommand("input.event('parkingbrake', 0, 1) input.event('brake', 0, 1)")
+        v:queueLuaCommand("input.event('parkingbrake', 0, 1) input.event('brake', 0, 1) electrics.setLightsState(1)")
         local d = run.fwd * cfg.speed
         v:applyClusterVelocityScaleAdd(v:getRefNodeId(), 0, d.x, d.y, 0)
       end
@@ -238,7 +241,17 @@ function M.onUpdate(dtReal, dtSim)
     local s = PUSH:format(pivot.x, pivot.y, pivot.z, run.fwd.x, run.fwd.y, cfg.spin, cfg.push)
     truck:queueLuaCommand(s)
     trailer:queueLuaCommand(s)
-    trailer:queueLuaCommand(STEAM)
+  end
+  local since = run.t - cfg.flipAt
+  if since > 0 and since < 1.8 and run.t - (run.puff or 0) > 0.02 then
+    run.puff = run.t
+    trailer:queueLuaCommand(STEAM:format(since < 0.4 and 5 or 1, cfg.steam or 81))
+  end
+  -- dust when the roof hits the road
+  if since > 1 and not run.landed and trailer:getDirectionVectorUp().z < -0.93 then run.landed = run.t end
+  if run.landed and run.t - run.landed < 1.6 and run.t - (run.puff or 0) > 0.03 then
+    run.puff = run.t
+    trailer:queueLuaCommand(DUST:format(run.t - run.landed < 0.3 and 6 or 2))
   end
   if run.shot then if capture(dtReal) then finish() end
   elseif run.t > cfg.time then finish() end
