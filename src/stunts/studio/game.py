@@ -1,6 +1,5 @@
 """Starts BeamNG.drive and drives it through the MCP server built into the game."""
 
-import _winapi
 import contextlib
 import json
 import os
@@ -117,6 +116,8 @@ def link_mod() -> Path:
             )
         return link
     link.parent.mkdir(parents=True, exist_ok=True)
+    import _winapi  # exists only on Windows, and the tests should run anywhere
+
     _winapi.CreateJunction(str(paths.MOD), str(link))
     return link
 

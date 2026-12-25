@@ -13,8 +13,9 @@ description: Add or retune a stunt. Use for a new film stunt, vehicle, ramp or l
 3. **Measure the vehicle.** Add it to `ramp_jump/cars.json`, then `uv run stunts measure <car>`. The reference point of a
    vehicle is not on its centreline, and a jump is lost if the car meets the ramp off centre.
 4. **Tune the line first, then the speed:** `uv run stunts tune <stunt> car=24@-0.4,0.05 car=25@-0.4,0.05` is speed, metres
-   right of the centreline, and how far the wheel turns left on the twist. Save them as `speeds` and `lines`. Done when the chosen speed lands three times running
-   with room on both sides: the neighbouring speeds should land too.
+   right of the centreline, and how far the wheel turns left on the twist. Aim for a speed whose neighbours land too, and
+   save it under `speeds` and `lines`. Then film it: a filmed car can roll some 50° further than a tuned one, so done
+   means it lands on film.
 5. **Film** it (see film-stunt), and add it to the README with everything that is staged.
 
 ## Ramp physics learned so far
@@ -22,7 +23,7 @@ description: Add or retune a stunt. Use for a new film stunt, vehicle, ramp or l
 - The car rolls about its centre of gravity, so the deck twists around a path at height `cgHeight`, not around its own middle.
 - The line sets the roll, speed only trims it. Left of the centre and a slight left turn near the exit throw the car higher
   and roll it more, so it needs less speed. In the middle, a few centimetres decide between landing and crashing.
-  Too far left hangs the wheels over the edge: `dmg` above about 10 at OFF means it scraped.
+  Too far left hangs the wheels over the edge: the car scrapes, and its speed at OFF drops by several m/s.
 - Roll also comes from `roll` (final twist) and speed. Over-rotation: lower the speed first, then `roll`.
 - `pitch` buys air time. `power` 2 starts the twist gently, which keeps the wheels on the deck.
 - Heavy, softly sprung vehicles leave the deck early and take on half the spin. `overlap` keeps the ramp curving up while it
