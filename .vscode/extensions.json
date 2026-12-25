@@ -1,0 +1,9 @@
+{
+  "recommendations": [
+    "charliermarsh.ruff",
+    "ms-python.python",
+    "JohnnyMorganz.stylua",
+    "sumneko.lua",
+    "EditorConfig.EditorConfig"
+  ]
+}

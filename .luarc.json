@@ -1,0 +1,14 @@
+{
+  "runtime.version": "LuaJIT",
+  "runtime.path": ["mod/lua/ge/extensions/?.lua"],
+  "workspace.checkThirdParty": false,
+  "format.enable": false,
+  "diagnostics.disable": ["need-check-nil", "inject-field", "undefined-field"],
+  "diagnostics.globals": [
+    "be", "castRayStatic", "clamp", "core_camera", "core_environment", "core_forest", "core_terrain",
+    "core_trailerRespawn", "core_vehicle_manager", "core_vehicles", "createObject", "createVehiclePaint",
+    "extensions", "getAllVehicles", "getObjectByID", "jsonEncode", "jsonReadFile", "jsonWriteFile",
+    "loadJsonMaterialsFile", "map", "quatFromAxisAngle", "quatFromDir", "scenetree", "simTimeAuthority",
+    "spawn", "vec3"
+  ]
+}

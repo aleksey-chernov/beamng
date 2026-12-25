@@ -5,7 +5,10 @@ local M = {}
 local run
 
 local function clamp(v, a, b) return math.max(a, math.min(b, v)) end
-local function dirs(h) local r = math.rad(h) return vec3(math.sin(r), math.cos(r), 0), vec3(math.cos(r), -math.sin(r), 0) end
+local function dirs(h)
+  local r = math.rad(h)
+  return vec3(math.sin(r), math.cos(r), 0), vec3(math.cos(r), -math.sin(r), 0)
+end
 
 function M.clear() -- also removes rigs left by an interrupted run
   for _, v in ipairs(getAllVehicles()) do
@@ -14,7 +17,7 @@ function M.clear() -- also removes rigs left by an interrupted run
   run = nil
 end
 
-local function toStreet(d) return {d:dot(run.right), d:dot(run.fwd), d.z} end
+local function toStreet(d) return { d:dot(run.right), d:dot(run.fwd), d.z } end
 local function toWorld(p) return run.o + run.right * p[1] + run.fwd * p[2] + vec3(0, 0, p[3]) end
 
 -- Hidden film lights { x, y, z, radius, intensity, red, green, blue } and stand-in buildings
@@ -46,7 +49,7 @@ local function dressSet(cfg)
     -- the map's buildings are modelled at their place on the map, so move them by their middle
     local box = o:getObjBox()
     local mid = (vec3(box.minExtents) + vec3(box.maxExtents)) * 0.5
-    local p = toWorld({b.x, b.y, b.z}) - vec3(mid.x, mid.y, box.minExtents.z) * b.scale
+    local p = toWorld({ b.x, b.y, b.z }) - vec3(mid.x, mid.y, box.minExtents.z) * b.scale
     o:setPosition(p)
     o:setScale(vec3(b.scale, b.scale, b.scale))
     group:addObject(o)
@@ -63,20 +66,28 @@ function M.start(cfg)
   o.z = road(vec3(o.x, o.y, cfg.site.z))
   local q = quatFromDir(fwd, vec3(0, 0, 1))
   local function paint(p) -- red, green, blue, metallic, roughness
-    return p and createVehiclePaint({x = p[1], y = p[2], z = p[3], w = 1}, {p[4], p[5], 0.3, 0.1})
+    return p and createVehiclePaint({ x = p[1], y = p[2], z = p[3], w = 1 }, { p[4], p[5], 0.3, 0.1 })
   end
   local function add(c, back)
     local p = o - fwd * back
     p.z = road(vec3(p.x, p.y, o.z)) + 0.3
-    local v = core_vehicles.spawnNewVehicle(c.model, {config = c.config, pos = p, rot = q, paint = paint(c.paint), paint2 = paint(c.paint2 or c.paint), paint3 = paint(c.paint3 or c.paint), autoEnterVehicle = false})
+    local v = core_vehicles.spawnNewVehicle(c.model, {
+      config = c.config,
+      pos = p,
+      rot = q,
+      paint = paint(c.paint),
+      paint2 = paint(c.paint2 or c.paint),
+      paint3 = paint(c.paint3 or c.paint),
+      autoEnterVehicle = false,
+    })
     v:setField('stuntRig', '', '1')
     return v:getId()
   end
-  run = {cfg = cfg, fwd = fwd, right = right, o = o, t = 0, phase = "settle", samples = {}}
+  run = { cfg = cfg, fwd = fwd, right = right, o = o, t = 0, phase = 'settle', samples = {} }
   dressSet(cfg)
   run.truck = add(cfg.truck, 0)
   run.trailer = add(cfg.trailer, 16)
-  return "started"
+  return 'started'
 end
 
 -- The piston's cloud of steam: a burst from under the trailer that trails off as it rises.
@@ -112,14 +123,25 @@ local PUSH = [[
 local function pose(id)
   local v = getObjectByID(id)
   local f, u, p = v:getDirectionVector(), v:getDirectionVectorUp(), v:getPosition() - run.o
-  return {p = toStreet(p), f = toStreet(vec3(f)), u = toStreet(vec3(u)), y = p:dot(run.fwd), x = p:dot(run.right), z = p.z, fz = f.z, uz = u.z}
+  return {
+    p = toStreet(p),
+    f = toStreet(vec3(f)),
+    u = toStreet(vec3(u)),
+    y = p:dot(run.fwd),
+    x = p:dot(run.right),
+    z = p.z,
+    fz = f.z,
+    uz = u.z,
+  }
 end
 
 -- Filming. cfg.capture: { name, fps, rate, superSampling, cam = { { picture, x, y, z, yaw, pitch, roll, fov }, ... },
 -- frames = { simulated time of each picture } }. Camera positions are in street coordinates, angles in degrees.
 local function camAt(keys, n)
   local i = 1
-  while i < #keys - 1 and n > keys[i + 1][1] do i = i + 1 end
+  while i < #keys - 1 and n > keys[i + 1][1] do
+    i = i + 1
+  end
   local k0, k1, k2, k3 = keys[math.max(i - 1, 1)], keys[i], keys[math.min(i + 1, #keys)], keys[math.min(i + 2, #keys)]
   local span = math.max(k2[1] - k1[1], 1e-6)
   local u = clamp((n - k1[1]) / span, 0, 1)
@@ -160,12 +182,18 @@ local function capture(dtReal)
   run.clock = (run.clock or 0) + dtReal
   run.dtReal = run.dtReal and run.dtReal * 0.8 + math.min(dtReal, 0.1) * 0.2 or 0.03
   local due = cap.frames[run.pic + 1]
-  if not due then be:setSimulationTimeScale(1) return true end
+  if not due then
+    be:setSimulationTimeScale(1)
+    return true
+  end
   if run.frozen then
     run.frozen = run.frozen + 1
     if run.frozen == 3 then
-      require('screenshot').createScreenshotTracked({filename = string.format('moviestunts/frames/%s_%04d', cap.name, run.pic),
-        writeJPG = true, superSampling = cap.superSampling or 1})
+      require('screenshot').createScreenshotTracked({
+        filename = string.format('moviestunts/frames/%s_%04d', cap.name, run.pic),
+        writeJPG = true,
+        superSampling = cap.superSampling or 1,
+      })
       run.times[#run.times + 1] = run.t
     elseif run.frozen >= 5 and run.clock - (run.lastSave or 0) >= 1 / cap.rate then
       run.lastSave, run.frozen, run.pic = run.clock, nil, run.pic + 1
@@ -173,56 +201,69 @@ local function capture(dtReal)
     return
   end
   local left = due - run.t
-  if left <= 0.0006 then run.frozen = 0 be:setSimulationTimeScale(STOPPED)
-  else be:setSimulationTimeScale(clamp(left / run.dtReal * 0.8, 0.01, left > 0.3 and 1 or 0.35)) end
+  if left <= 0.0006 then
+    run.frozen = 0
+    be:setSimulationTimeScale(STOPPED)
+  else
+    be:setSimulationTimeScale(clamp(left / run.dtReal * 0.8, 0.01, left > 0.3 and 1 or 0.35))
+  end
 end
 
 local function finish()
   be:setSimulationTimeScale(1)
-  if run.shot then core_camera.exitCinematicCamera() run.shot = nil end
+  if run.shot then
+    core_camera.exitCinematicCamera()
+    run.shot = nil
+  end
   local road = {} -- height of the street along the run, for placing cameras
   for y = -60, 240, 5 do
-    local row = {y}
-    for _, x in ipairs({0, -6, -2}) do
-      local p = toWorld({x, y, 12})
+    local row = { y }
+    for _, x in ipairs({ 0, -6, -2 }) do
+      local p = toWorld({ x, y, 12 })
       row[#row + 1] = 12 - castRayStatic(p, vec3(0, 0, -1), 40)
     end
     road[#road + 1] = row
   end
-  jsonWriteFile('moviestunts/flip.json', {samples = run.samples, times = run.times, road = road}, false)
-  run.phase = "done"
+  jsonWriteFile('moviestunts/flip.json', { samples = run.samples, times = run.times, road = road }, false)
+  run.phase = 'done'
 end
 
 function M.onUpdate(dtReal, dtSim)
-  if not run or run.phase == "done" then return end
+  if not run or run.phase == 'done' then return end
   if dtSim <= 0 then -- stopped for a picture
     if run.shot and capture(dtReal) then finish() end
     return
   end
   run.t = run.t + dtSim
   local truck, trailer, cfg = getObjectByID(run.truck), getObjectByID(run.trailer), run.cfg
-  if not truck or not trailer then run.phase = "done" return end
-  if run.phase == "settle" then
+  if not truck or not trailer then
+    run.phase = 'done'
+    return
+  end
+  if run.phase == 'settle' then
     local C = core_vehicles
     local a, b = C.vehsCouplerOffset[run.truck], C.vehsCouplerOffset[run.trailer]
     if run.t > 1 and not run.placed and a and b then
       for n, tag in pairs(C.vehsCouplerTags[run.truck]) do
         for m, node in pairs(C.vehsCouplerCache[run.trailer]) do
-          if node.tag == tag and tag:find("fifthwheel") and not run.placed then
+          if node.tag == tag and tag:find('fifthwheel') and not run.placed then
             run.placed = true
             spawn.placeTrailer(run.truck, a[n], run.trailer, b[m], tag)
           end
         end
       end
-      if not run.placed then run.phase = "done" run.error = "no matching coupler" end
+      if not run.placed then
+        run.phase = 'done'
+        run.error = 'no matching coupler'
+      end
     elseif run.placed and run.t > 4 then
-      run.phase, run.t = "drive", 0
+      run.phase, run.t = 'drive', 0
       if cfg.capture then
         hookCamera()
         run.shot, run.pic, run.times = cfg.capture, 0, {}
-        core_camera.setByName(0, 'scriptedFree', false, {pos = toWorld({0, 0, 3}), locked = true})
+        core_camera.setByName(0, 'scriptedFree', false, { pos = toWorld({ 0, 0, 3 }), locked = true })
       end
-      for _, v in ipairs({truck, trailer}) do
+      for _, v in ipairs({ truck, trailer }) do
         v:queueLuaCommand("input.event('parkingbrake', 0, 1) input.event('brake', 0, 1) electrics.setLightsState(1)")
         local d = run.fwd * cfg.speed
         v:applyClusterVelocityScaleAdd(v:getRefNodeId(), 0, d.x, d.y, 0)
@@ -231,11 +272,19 @@ function M.onUpdate(dtReal, dtSim)
     return
   end
   local reg = core_trailerRespawn and core_trailerRespawn.getTrailerData and core_trailerRespawn.getTrailerData()
-  run.samples[#run.samples + 1] = {t = run.t, truck = pose(run.truck), trailer = pose(run.trailer), v = truck:getVelocity():dot(run.fwd),
-    coupled = reg and reg[run.truck] ~= nil}
-  if run.phase == "drive" and run.t > cfg.flipAt then
-    run.phase = "flip"
-    local c, ax, h = truck:getSpawnWorldOOBB():getCenter(), truck:getSpawnWorldOOBB():getAxis(1), truck:getSpawnWorldOOBB():getHalfExtents()
+  run.samples[#run.samples + 1] = {
+    t = run.t,
+    truck = pose(run.truck),
+    trailer = pose(run.trailer),
+    v = truck:getVelocity():dot(run.fwd),
+    coupled = reg and reg[run.truck] ~= nil,
+  }
+  if run.phase == 'drive' and run.t > cfg.flipAt then
+    run.phase = 'flip'
+    local c, ax, h =
+      truck:getSpawnWorldOOBB():getCenter(),
+      truck:getSpawnWorldOOBB():getAxis(1),
+      truck:getSpawnWorldOOBB():getHalfExtents()
     local pivot = c + run.fwd * h.y
     pivot.z = c.z - h.z
     local s = PUSH:format(pivot.x, pivot.y, pivot.z, run.fwd.x, run.fwd.y, cfg.spin, cfg.push)
@@ -253,10 +302,20 @@ function M.onUpdate(dtReal, dtSim)
     run.puff = run.t
     trailer:queueLuaCommand(DUST:format(run.t - run.landed < 0.3 and 6 or 2))
   end
-  if run.shot then if capture(dtReal) then finish() end
-  elseif run.t > cfg.time then finish() end
+  if run.shot then
+    if capture(dtReal) then finish() end
+  elseif run.t > cfg.time then
+    finish()
+  end
 end
 
-function M.status() return jsonEncode({phase = run and run.phase or "idle", error = run and run.error, t = run and run.t, pic = run and run.pic}) end
+function M.status()
+  return jsonEncode({
+    phase = run and run.phase or 'idle',
+    error = run and run.error,
+    t = run and run.t,
+    pic = run and run.pic,
+  })
+end
 
 return M

@@ -1,5 +1,16 @@
+# Videos, frames and film clips stay on this machine
 out/
-__pycache__/
 *.rpl
 *.mp4
 *.zip
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Personal agent settings
+.claude/settings.local.json
+CLAUDE.local.md

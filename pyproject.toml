@@ -1,0 +1,41 @@
+[project]
+name = "stunts"
+version = "0.1.0"
+description = "Famous film car stunts, rebuilt in BeamNG.drive and filmed by script"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "imageio-ffmpeg>=0.6",
+    "numpy>=2.0",
+]
+
+[project.scripts]
+stunts = "stunts.cli:main"
+
+[dependency-groups]
+dev = [
+    "prek>=0.6",
+    "pytest>=9.0",
+    "ruff>=0.17",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.19,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv]
+required-version = ">=0.11.19"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+line-ending = "lf"
+
+[tool.pytest]
+testpaths = ["tests"]
+strict = true

@@ -1,8 +1,13 @@
 """List straight, level city streets with tall buildings on both sides and open sky above."""
+
 import sys
+
 from bng import lua
+
 NEED = float(sys.argv[1]) if len(sys.argv) > 1 else 140
-print(lua('''
+print(
+    lua(
+        """
 local NEED = %f
 local m = map.getMap().nodes
 local up = vec3(0, 0, 1)
@@ -59,4 +64,7 @@ for _, f in ipairs(found) do
     if #shown >= 14 then break end
   end
 end
-return s''' % NEED))
+return s"""
+        % NEED
+    )
+)

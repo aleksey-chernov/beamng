@@ -1,6 +1,9 @@
 """List straight, level, unobstructed road stretches in the current level (at least 170 m)."""
+
 from bng import lua
-print(lua('''
+
+print(
+    lua("""
 local m = map.getMap().nodes
 local H = function(p) return core_terrain.getTerrainHeight(p) or 0 end
 local found = {}
@@ -52,4 +55,5 @@ table.sort(found, function(a, b) return a.dev < b.dev end)
 local s = #found .. " stretches\\n"
 for i = 1, math.min(24, #found) do local f = found[i]
   s = s .. string.format("score %.2f at %.1f %.1f %.1f heading %.1f length %.0f halfwidth %.1f drivability %.2f rise %.1f\\n", f.dev, f.x, f.y, f.z, f.h, f.len, f.rad, f.drv, f.rise) end
-return s'''))
+return s""")
+)
