@@ -1,7 +1,114 @@
 {
   "level": "west_coast_usa",
-  "site": {"x": -318.4, "y": 362.2, "z": 101.1, "heading": -44.9},
-  "truck": {"model": "us_semi", "config": "vehicles/us_semi/t83_longhaul.pc"},
-  "trailer": {"model": "dryvan", "config": "vehicles/dryvan/48ft.pc"},
-  "speed": 13, "flipAt": 1.5, "spin": 1.3, "push": 0.4, "time": 9
+  "truck": {
+    "model": "us_semi",
+    "config": "vehicles/us_semi/t83_base.pc",
+    "paint": [
+      0.16,
+      0.07,
+      0.035,
+      0.35,
+      0.45
+    ],
+    "paint2": [
+      0.03,
+      0.025,
+      0.02,
+      0.2,
+      0.6
+    ],
+    "paint3": [
+      0.03,
+      0.025,
+      0.02,
+      0.2,
+      0.6
+    ]
+  },
+  "trailer": {
+    "model": "dryvan",
+    "config": "vehicles/dryvan/48ft.pc",
+    "paint": [
+      0.38,
+      0.36,
+      0.33,
+      0.1,
+      0.6
+    ]
+  },
+  "speed": 13,
+  "flipAt": 1.5,
+  "spin": 1.5,
+  "push": 0.12,
+  "time": 9,
+  "sites": {
+    "shot1": {
+      "x": -411.6,
+      "y": 455.7,
+      "z": 96.3,
+      "heading": 135.1
+    },
+    "shot2": {
+      "x": -473.7,
+      "y": 518.1,
+      "z": 96.3,
+      "heading": 135.1
+    }
+  },
+  "lights": {
+    "shot1": [
+      [
+        -9,
+        42,
+        6,
+        40,
+        4,
+        1,
+        0.78,
+        0.55
+      ],
+      [
+        9,
+        14,
+        5,
+        30,
+        2.5,
+        1,
+        0.6,
+        0.35
+      ],
+      [
+        -7,
+        18,
+        9,
+        35,
+        2.5,
+        0.75,
+        0.8,
+        1
+      ]
+    ],
+    "shot2": [
+      [
+        -7,
+        45,
+        8,
+        45,
+        4,
+        1,
+        0.75,
+        0.5
+      ],
+      [
+        7,
+        20,
+        9,
+        40,
+        3,
+        1,
+        0.7,
+        0.45
+      ]
+    ]
+  }
 }
