@@ -1,0 +1,7 @@
+{
+  "level": "west_coast_usa",
+  "site": {"x": -318.4, "y": 362.2, "z": 101.1, "heading": -44.9},
+  "truck": {"model": "us_semi", "config": "vehicles/us_semi/t83_longhaul.pc"},
+  "trailer": {"model": "dryvan", "config": "vehicles/dryvan/48ft.pc"},
+  "speed": 13, "flipAt": 1.5, "spin": 1.3, "push": 0.4, "time": 9
+}
