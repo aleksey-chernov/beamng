@@ -5,12 +5,12 @@ import shutil
 import subprocess
 import sys
 
-from stunts import ramp_jump, truckflip
+from stunts import choreography, ramp_jump, truckflip
 from stunts.studio import game, graphics, paths, reference, scout, window
 from stunts.studio.errors import StuntError
 from stunts.studio.takes import choose
 
-STUNTS = {"corkscrew": ramp_jump, "bus": ramp_jump, "truckflip": truckflip}
+STUNTS = {"corkscrew": ramp_jump, "bus": ramp_jump, "truckflip": truckflip, "eralash": choreography}
 RAMP_JUMPS = [name for name, crew in STUNTS.items() if crew is ramp_jump]
 
 
@@ -47,6 +47,11 @@ def film(args) -> None:
     STUNTS[args.stunt].film(args.stunt, args.takes, args.draft)
 
 
+def show(args) -> None:
+    on_set(args.stunt, args.switch_level)
+    STUNTS[args.stunt].show(args.stunt, args.takes)
+
+
 def edit(args) -> None:
     print(STUNTS[args.stunt].edit(args.stunt, args.takes))
 
@@ -78,8 +83,8 @@ def stills(args) -> None:
         print(picture)
 
 
-def compare(_args) -> None:
-    print(truckflip.compare("truckflip"))
+def compare(args) -> None:
+    print(STUNTS[args.stunt].compare(args.stunt))
 
 
 def main() -> None:
@@ -106,6 +111,10 @@ def main() -> None:
     sub.add_argument("takes", nargs="*")
     sub.add_argument("--draft", action="store_true", help="quick: your graphics, no anti-aliasing")
 
+    sub = command(show, "play a stunt live in the game, without filming", uses_game=True)
+    sub.add_argument("stunt", choices=["eralash"])
+    sub.add_argument("takes", nargs="*")
+
     sub = command(edit, "cut the filmed takes into a video; naming takes gives a short test cut")
     sub.add_argument("stunt", choices=STUNTS)
     sub.add_argument("takes", nargs="*")
@@ -127,7 +136,8 @@ def main() -> None:
     sub.add_argument("stunt", help="names the clip: refs/<stunt>.mp4")
     sub.add_argument("times", nargs="*", type=float, help="seconds; without any, one per cut")
 
-    command(compare, "put the truck flip next to your clip, refs/truckflip.mp4")
+    sub = command(compare, "put a stunt next to your clip of the film, refs/<stunt>.mp4")
+    sub.add_argument("stunt", nargs="?", choices=["truckflip", "eralash"], default="truckflip")
 
     sub = command(
         lambda a: print(scout.scout(a.kind)), "list roads or streets on the open level", "scout"

@@ -33,6 +33,8 @@ description: Film, edit and judge a stunt video. Use for reshoots, camera or cut
 | Take misses its landing | Normal once in a while, so `film` tries three times. If all miss, retune (see add-stunt). |
 | The game keeps Ultra graphics | The shoot was interrupted: `uv run stunts restore-graphics`. |
 | Cars drive empty | The HOTW driver mod is not installed (README). |
+| "Unresponsive UI process", out of memory | The game had filmed for hours. Close it and film the rest in groups, with a fresh game for each. |
+| The first pictures show grey cars | A freshly installed mod's paint is still loading. Run one draft first. |
 
 In `trailer.json` a take is one continuous run; `cuts` switch cameras during it. `slow` below 1 is slow motion,
 `skip` drives on without filming, `metresInPicture` zooms to keep that many metres in the picture's height.

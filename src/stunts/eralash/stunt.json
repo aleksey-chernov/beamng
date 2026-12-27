@@ -1,0 +1,66 @@
+{
+  "level": "driver_training",
+  "timeOfDay": 0.9,
+  "site": {"x": 235, "y": -125, "z": 34.3, "heading": 0},
+  "plateDesign": "vehicles/moskvich2140/plate_ussr.sktemplate.json",
+  "driverOutfit": {
+    "hotw_driver_body": {"color": [1, 0.55, 0.04]},
+    "hotw_driver_gloves": {"color": [0.5, 0.08, 0.04]},
+    "hotw_driver_helmetbody": {"color": [0.55, 0.02, 0.01], "isPlain": true}
+  },
+  "driverSeat": {"size": 0.92, "position": [0, 0, -0.03], "lean": 0},
+  "colonnade": {
+    "centre": [-140, 50],
+    "rows": [151, 144, 135, 127],
+    "firstAngle": -23.57,
+    "angleStep": 4.36,
+    "columns": 20,
+    "width": 1.2,
+    "height": 6.7,
+    "plinth": 0.45,
+    "roofEdge": 1.6
+  },
+  "scenery": {
+    "stand": {"from": 8.3, "to": 18.5, "overhang": 5.5, "ribs": 2},
+    "props": [
+      {"shape": "/levels/italy/art/shapes/buildings/italy_clutter_bar_umbrella.dae", "scale": 1.5, "at": [[11.2, -39.9, 0], [26.0, -33.0, 0], [1.7, -33.1, 0], [-3.0, -31.0, 0]]},
+      {"shape": "/levels/italy/art/shapes/buildings/italy_clutter_big_umbrella_a.dae", "scale": 1, "at": [[26.3, -37.9, 20], [31.0, -33.0, 20]]},
+      {"shape": "/levels/Utah/art/shapes/buildings/ut_picnic_table_a.dae", "scale": 1, "at": [[26.3, -36.7, 95], [31.0, -31.8, 95]]},
+      {"shape": "/art/shapes/race/rally/rally_assets/s_rally_fold_table_01.dae", "scale": 1, "at": [[12.1, -39.6, 90], [26.9, -32.7, 90], [2.6, -32.8, 90], [-2.1, -30.7, 90]]},
+      {"shape": "/art/shapes/race/rally/rally_assets/s_rally_fold_chair_01.dae", "scale": 1, "at": [[10.6, -38.8, 160], [12.8, -40.8, 20], [10.0, -40.6, 250], [25.4, -31.9, 160], [27.6, -33.9, 20], [24.8, -33.7, 250], [1.1, -32.0, 160], [3.3, -34.0, 20], [0.5, -33.8, 250], [-3.6, -29.9, 160], [-1.4, -31.9, 20], [-4.2, -31.7, 250]]},
+      {"shape": "/levels/driver_training/art/shapes/objects/bleachers.dae", "scale": 1, "at": [[-18.9, -57.2, 90], [6.4, -58.0, 90]]},
+      {"shape": "/levels/johnson_valley/art/shapes/misc/featherflag_beamng.dae", "scale": 1, "at": [[-10.0, -47.0, 0], [17.0, -47.0, 0], [36.0, -47.0, 0]]},
+      {"shape": "/levels/johnson_valley/art/shapes/misc/featherflag_ibishu.dae", "scale": 1, "at": [[-4.0, -47.0, 0], [28.0, -47.0, 0], [44.0, -47.0, 0]]},
+      {"shape": "/levels/Utah/art/shapes/buildings/flag_pole.dae", "scale": 1.5, "at": [[-16.5, -43.8, 0], [-6.0, -43.0, 0], [8.1, -43.3, 0], [26.0, -43.0, 0], [42.9, -41.0, 0], [56.0, -30.0, 0]]},
+      {"shape": "/levels/hirochi_raceway/art/shapes/objects/hr_tirestack.dae", "scale": 1, "at": [[-7.0, -35.0, 0], [-6.2, -35.2, 30], [-6.6, -34.4, 60], [31.5, -36.9, 0], [32.3, -37.1, 30], [31.9, -36.3, 60], [35.0, -22.0, 0], [35.8, -22.2, 30], [35.4, -21.4, 60]]},
+      {"shape": "/assets/meshes/props/urban/lighting/s_floodlight_portable.dae", "scale": 1, "at": [[35.0, -40.0, 200], [-13.0, -39.7, 160]]}
+    ],
+    "tyreMarks": [
+      [-0.8, 13.1, 3.4, 170, 400],
+      [-0.8, 13.1, 4.3, 205, 350],
+      [-0.8, 13.1, 5.6, 240, 330],
+      [6, 11.3, 3.6, 200, 400],
+      [1.6, 23.8, 3.6, 190, 420],
+      [2, 11, 6.8, 195, 320],
+      [1.5, 13, 8.6, 205, 300],
+      [4, 17, 5, 180, 310],
+      [-5, 9, 4.6, -60, 100],
+      [0, 40, 26, 250, 290],
+      [12, 30, 20, 205, 255],
+      [1, 26, 18.5, 235, 300],
+      [6, 24, 17, 225, 275]
+    ]
+  },
+  "cars": {
+    "striped": {"model": "moskvich2140", "plate": "72-24MKA", "config": "vehicles/moskvich2140/eralash_striped.pc", "paint": [0.05, 0.36, 0.1, 0, 0.5], "paint2": [0.75, 0.5, 0.08, 0, 0.5]},
+    "green": {"model": "moskvich2140", "plate": "32-04MHT", "config": "vehicles/moskvich2140/eralash_panel.pc", "paint": [0.06, 0.38, 0.12, 0, 0.5], "paint2": [0.06, 0.38, 0.12, 0, 0.5]},
+    "blueband": {"model": "moskvich2140", "plate": "61-18MKE", "config": "vehicles/moskvich2140/eralash_blueband.pc", "paint": [0.15, 0.5, 0.13, 0, 0.5], "paint2": [0.15, 0.5, 0.13, 0, 0.5]},
+    "white": {"model": "moskvich2140", "plate": "12-94MMC", "config": "vehicles/moskvich2140/eralash_white.pc", "paint": [0.72, 0.68, 0.58, 0, 0.5], "paint2": [0.72, 0.68, 0.58, 0, 0.5]},
+    "yellow": {"model": "moskvich2140", "plate": "40-21MOK", "config": "vehicles/moskvich2140/eralash_yellow.pc", "paint": [0.8, 0.46, 0.04, 0, 0.5], "paint2": [0.8, 0.46, 0.04, 0, 0.5]},
+    "mint": {"model": "moskvich2140", "plate": "88-50MHB", "config": "vehicles/moskvich2140/eralash_mint.pc", "paint": [0.1, 0.42, 0.18, 0, 0.5], "paint2": [0.1, 0.42, 0.18, 0, 0.5]},
+    "red": {"model": "moskvich2140", "plate": "44-12MOB", "config": "vehicles/moskvich2140/eralash_red.pc", "paint": [0.5, 0.05, 0.03, 0, 0.5], "paint2": [0.5, 0.05, 0.03, 0, 0.5]},
+    "cream": {"model": "moskvich2140", "plate": "60-31MME", "config": "vehicles/moskvich2140/eralash_cream.pc", "paint": [0.72, 0.66, 0.5, 0, 0.5], "paint2": [0.72, 0.66, 0.5, 0, 0.5]},
+    "yellow2": {"model": "moskvich2140", "plate": "19-75MKH", "config": "vehicles/moskvich2140/eralash_yellow2.pc", "paint": [0.75, 0.5, 0.08, 0, 0.5], "paint2": [0.75, 0.5, 0.08, 0, 0.5]},
+    "green2": {"model": "moskvich2140", "plate": "90-26MHX", "config": "vehicles/moskvich2140/eralash_green2.pc", "paint": [0.06, 0.38, 0.12, 0, 0.5], "paint2": [0.06, 0.38, 0.12, 0, 0.5]}
+  }
+}

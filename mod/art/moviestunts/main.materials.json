@@ -42,5 +42,207 @@
     "doubleSided": true,
     "groundType": "WOOD",
     "translucentBlendOp": "None"
+  },
+  "moviestunts_concrete": {
+    "name": "moviestunts_concrete",
+    "mapTo": "moviestunts_concrete",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/assets/materials/tileable/concrete/concrete_plain/t_concrete_plain_b.color.png",
+        "baseColorFactor": [
+          0.95,
+          0.92,
+          0.85,
+          1
+        ],
+        "normalMap": "/assets/materials/tileable/concrete/concrete_plain/t_concrete_plain_nm.normal.png",
+        "roughnessFactor": 0.9,
+        "metallicFactor": 0
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": true,
+    "groundType": "CONCRETE",
+    "translucentBlendOp": "None"
+  },
+  "moviestunts_plinth": {
+    "name": "moviestunts_plinth",
+    "mapTo": "moviestunts_plinth",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.09,
+          0.1,
+          0.09,
+          1
+        ],
+        "roughnessFactor": 0.9,
+        "metallicFactor": 0
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": true,
+    "groundType": "CONCRETE",
+    "translucentBlendOp": "None"
+  },
+  "moviestunts_ceiling": {
+    "name": "moviestunts_ceiling",
+    "mapTo": "moviestunts_ceiling",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.42,
+          0.4,
+          0.36,
+          1
+        ],
+        "roughnessFactor": 0.95,
+        "metallicFactor": 0,
+        "baseColorMap": "/assets/materials/tileable/concrete/concrete_plain/t_concrete_plain_b.color.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": true,
+    "groundType": "CONCRETE",
+    "translucentBlendOp": "None"
+  },
+  "moviestunts_floor": {
+    "name": "moviestunts_floor",
+    "mapTo": "moviestunts_floor",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/assets/materials/tileable/concrete/concrete_plain/t_concrete_plain_b.color.png",
+        "baseColorFactor": [
+          0.5,
+          0.49,
+          0.47,
+          1
+        ],
+        "roughnessFactor": 0.95,
+        "metallicFactor": 0
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": true,
+    "groundType": "CONCRETE",
+    "translucentBlendOp": "None",
+    "castShadows": false
+  },
+  "moviestunts_tyremarks": {
+    "name": "moviestunts_tyremarks",
+    "mapTo": "moviestunts_tyremarks",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [
+      {
+        "roughnessFactor": 0.95,
+        "metallicFactor": 1,
+        "baseColorFactor": [
+          0.02,
+          0.02,
+          0.018,
+          1
+        ],
+        "opacityFactor": 0.45
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": true,
+    "groundType": "CONCRETE",
+    "translucentBlendOp": "LerpAlpha",
+    "translucent": true,
+    "castShadows": false
+  },
+  "moviestunts_stand": {
+    "name": "moviestunts_stand",
+    "mapTo": "moviestunts_stand",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorMap": "/assets/materials/tileable/concrete/concrete_plain/t_concrete_plain_b.color.png",
+        "baseColorFactor": [
+          0.95,
+          0.92,
+          0.85,
+          1
+        ],
+        "normalMap": "/assets/materials/tileable/concrete/concrete_plain/t_concrete_plain_nm.normal.png",
+        "roughnessFactor": 0.85,
+        "metallicFactor": 0
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": true,
+    "groundType": "CONCRETE",
+    "translucentBlendOp": "None"
+  },
+  "moviestunts_glazing": {
+    "name": "moviestunts_glazing",
+    "mapTo": "moviestunts_glazing",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.05,
+          0.16,
+          0.17,
+          1
+        ],
+        "roughnessFactor": 0.25,
+        "metallicFactor": 0
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": true,
+    "groundType": "CONCRETE",
+    "translucentBlendOp": "None"
+  },
+  "moviestunts_mullion": {
+    "name": "moviestunts_mullion",
+    "mapTo": "moviestunts_mullion",
+    "class": "Material",
+    "version": 1.5,
+    "Stages": [
+      {
+        "baseColorFactor": [
+          0.16,
+          0.27,
+          0.27,
+          1
+        ],
+        "roughnessFactor": 0.6,
+        "metallicFactor": 0
+      },
+      {},
+      {},
+      {}
+    ],
+    "doubleSided": true,
+    "groundType": "CONCRETE",
+    "translucentBlendOp": "None"
   }
 }

@@ -8,7 +8,14 @@ FONT = "C\\:/Windows/Fonts/bahnschrift.ttf"
 
 
 def ffmpeg(*arguments, cwd: Path | None = None) -> None:
-    command = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", *map(str, arguments)]
+    command = [
+        imageio_ffmpeg.get_ffmpeg_exe(),
+        "-nostdin",
+        "-y",
+        "-loglevel",
+        "error",
+        *map(str, arguments),
+    ]
     subprocess.run(command, check=True, cwd=cwd)
 
 

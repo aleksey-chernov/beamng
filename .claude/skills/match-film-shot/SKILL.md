@@ -26,7 +26,7 @@ they are enough to film the stunt anywhere.
 
 ## Worth knowing
 
-- Only `truckflip` has solving and comparing today. For a second scene, move what it shares into `studio/`.
+- Only `truckflip` solves its cameras; `eralash` can compare too. For a second scene, move what it shares into `studio/`.
 - Fix the lens and the camera's height above the road before solving; distance and lens trade off against each other.
 - Shots of one scene can be filmed at different places. Pick the spot whose background fits each shot.
 - Night streets in the game are far darker than a film's: add hidden lights and a stand-in for landmarks (`stunt.json`).

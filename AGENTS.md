@@ -23,6 +23,8 @@ moves: film a `--draft` and look at the contact sheet in `out/<stunt>/work/<take
 - `src/stunts/<stunt>/`: one folder per stunt. `stunt.json` is the physics. Cameras and cuts are in
   `trailer.json`, or for a matched film scene in `marks.json` (measured) and `shots.json` (solved from the marks).
 - `src/stunts/ramp_jump/`: the crew shared by `corkscrew` and `bus`. `truckflip` has its own.
+- `src/stunts/choreography/`: the crew of `eralash`, for cars on timed paths. Its `scenes.json` holds paths, cameras and cuts,
+  `liveries.json` the paint that `tools/repair_moskvich.py` puts on the cars.
 - `src/stunts/studio/`: what every stunt uses: game, graphics, frames, video, sound.
 - `mod/`: the BeamNG mod. The game fixes the paths below it, and links to this folder, so edits are live.
 - `refs/<stunt>.mp4`: the person's own film clips, the input. `out/<stunt>/`: videos, with working files in `work/`.

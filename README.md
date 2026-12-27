@@ -8,6 +8,7 @@ stunt, films it from several cameras and edits the video.
 | `corkscrew` | The Man with the Golden Gun (1974) | Five cars each do a full 360° roll off one wooden ramp. A sixth run is too fast |
 | `bus` | our own | A 12 m city bus fails twice, then does the same roll at 131 km/h |
 | `truckflip` | The Dark Knight (2008) | A semi goes end over end, seen from the film's own two camera angles |
+| `eralash` | Yeralash (Ералаш), the AZLK stunt team | Ten painted Moskviches weave through a stadium's columns, drive on two wheels and jump a ring of fire |
 
 ## Set up
 
@@ -23,19 +24,27 @@ The cars drive empty unless you install the driver mod
 [HOTW (Hands on the Wheel)](https://www.beamng.com/resources/hotw-hands-on-the-wheel.40655/) by 1Matzh, tested with 1.0.2.
 Its author asks that it not be re-uploaded, so it is not in this repo.
 
+`eralash` needs the [Moskvich-2140 2.0](https://www.worldofmods.com/beamng/cars/82930-moskvich-2140-v20.html) mod, which was
+made for a 2021 game and is not in this repo either. Download it, then repair, tune and paint it into your mods folder:
+
+```powershell
+uv run python tools/repair_moskvich.py <downloaded.zip> <mods folder>\moskvich2140.zip
+```
+
 ## Make a video
 
 ```powershell
-uv run stunts make corkscrew            # or: bus, truckflip, or several at once
+uv run stunts make corkscrew            # or: bus, truckflip, eralash, or several at once
 ```
 
 The result is `out/corkscrew/corkscrew.mp4`; the previous video moves to `out/archive/`. Filming takes 5 to 15 minutes
-per stunt. The game looks jerky meanwhile, because time stops for every picture; leave it alone until it is done.
+per stunt, and about an hour for `eralash`, whose motion blur needs five exposures for every picture. The game looks jerky meanwhile, because time stops for every picture; leave it alone until it is done.
 
 | To | Run |
 |---|---|
 | film one take quickly | `uv run stunts film corkscrew 2_covet --draft` |
 | cut only some takes | `uv run stunts edit corkscrew 1_moonhawk 2_covet` |
+| watch the Moskviches live, without filming | `uv run stunts show eralash` |
 | watch the jumps live, without filming | `uv run stunts tune corkscrew --live` |
 | see the truck flip next to the film | save your clip as `refs/truckflip.mp4`, then `uv run stunts compare` |
 | get your graphics settings back after an interrupted shoot | `uv run stunts restore-graphics` |
@@ -52,6 +61,8 @@ A career session is never touched.
 ```text
 src/stunts/
   corkscrew/  bus/     settings only: stunt.json (place, ramp, speeds), trailer.json (cameras, cuts, titles)
+  eralash/             settings, the painted designs and the paths of every car
+  choreography/        cars that keep time with each other, for eralash
   truckflip/           settings, the marks measured in the film, and the code that solves its cameras
   ramp_jump/           flying, judging, filming and editing jumps, for corkscrew and bus
   studio/              the game, graphics, frames, video and sound, for every stunt
@@ -84,6 +95,12 @@ it. The marks belong to one recording: `compare` checks the size and length of y
 - **Truck flip:** the film used a piston under the trailer. Here a 0.12 s push swings the whole rig around its front bumper,
   which lifts the nose higher than in the film. The street, truck and tower are lookalikes that ship with the game, and the
   two shots are filmed at different spots.
+- **Moskviches:** nothing pushes them on four wheels. They have a stronger engine, more steering, a locked rear axle and
+  sport tyres, their tyres smoke earlier than the game's, and some shots play up to 1.5 times faster than they were driven.
+  - **On two wheels:** a ramp tips each car. Once it leans, steering and a small hidden force keep the balance, and the drivers'
+    hands are shown calmer than the steering really is.
+  - **The film's people** are left out. Car stunts fill their scenes, cut at the same times.
+  - **The stadium, the ramps and the ring** are stand-ins. The ring cannot be hit.
 - **Bushes** in the driving path are removed until the level is loaded again.
 
 ## Working on it

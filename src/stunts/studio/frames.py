@@ -46,6 +46,23 @@ def wait_until_saved(stunt: str, take: str, count: int) -> None:
     )
 
 
+def blend(stunt: str, take: str, exposures: int) -> None:
+    """Motion blur: every run of this many pictures becomes one, their average."""
+    if exposures == 1:
+        return
+    single = sorted(folder(stunt).glob(f"{take}_*.jpg"))
+    last = f"select='eq(mod(n,{exposures}),{exposures - 1})'"
+    blended = folder(stunt) / f"blended_{take}_%04d.jpg"
+    video.ffmpeg(
+        *("-i", pattern(stunt, take), "-vf", f"tmix=frames={exposures},{last}"),
+        *("-fps_mode", "passthrough", "-q:v", 1, "-start_number", 0, blended),
+    )
+    for old in single:
+        old.unlink()
+    for new in folder(stunt).glob(f"blended_{take}_*.jpg"):
+        new.rename(new.with_name(new.name.removeprefix("blended_")))
+
+
 def check_shape(stunt: str, take: str) -> None:
     width, height = video.size(picture(stunt, take, 0))
     if width / height < MIN_ASPECT - 0.01:
