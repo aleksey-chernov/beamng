@@ -1,6 +1,9 @@
 # Film clips you measure from (refs/) and everything the stunts produce (out/) stay on this machine
 refs/
 out/
+
+# Other people's mods, kept here in case their pages disappear, but not ours to share
+mods/
 *.rpl
 *.mp4
 *.zip

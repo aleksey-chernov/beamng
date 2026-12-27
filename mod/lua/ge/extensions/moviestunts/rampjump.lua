@@ -5,11 +5,14 @@ local cameras = require('moviestunts/rampjump/cameras')
 local car = require('moviestunts/rampjump/car')
 local filmcamera = require('moviestunts/lib/filmcamera')
 local filming = require('moviestunts/rampjump/filming')
+local playercar = require('moviestunts/lib/playercar')
 local ramp = require('moviestunts/rampjump/ramp')
 local site = require('moviestunts/rampjump/site')
 
 local MEASURE_AT, LAUNCH_AT = 2, 3 -- real seconds after the car appears
 local SPAWN_HEIGHT = 0.5
+local PLAYER_MARK = 'stuntPlayer'
+local BOOST_WIDTH, BOOST_MIN_SPEED = 4, 3 -- metres beside the centreline, and m/s
 local TOW_END = -5 -- the tow lets go this far before the ramp
 local TOW_GAIN = 0.08 -- corrections stay small because the measured speed lags the push by a few updates
 local STRONGEST_PUSH, STRONGEST_LAUNCH_PUSH = 0.1, 0.25 -- m/s per update
@@ -32,6 +35,7 @@ local FULL_THROTTLE = "input.event('throttle', 1, 2)"
 local NO_THROTTLE = "input.event('throttle', 0, 2)"
 
 local run
+local boost -- { speed, acceleration, runUp }: in a playground, the help a slow vehicle gets towards the ramp
 
 local function runningCar() return run and run.vid and getObjectByID(run.vid) end
 
@@ -61,8 +65,9 @@ end
 function M.clear()
   stopFilming()
   removeCar()
+  playercar.remove(PLAYER_MARK)
   ramp.remove()
-  run = nil
+  run, boost = nil, nil
   be:setSimulationTimeScale(1)
   be:setPhysicsRunning(true)
 end
@@ -102,6 +107,32 @@ function M.start(cfg)
   core_camera.exitCinematicCamera()
   vehicle:queueLuaCommand(START_ENGINE)
   be:setPhysicsRunning(true)
+end
+
+-- The ramp and one car for a person to drive. cfg: { site, ramp, runUp, car, boost = optional, see above }
+function M.playground(cfg)
+  M.clear()
+  site.place(cfg.site)
+  ramp.ensure(cfg)
+  local position = vec3(cfg.car.refOffsetX or 0, -cfg.runUp, 0)
+  position.z = site.groundHeight(position) + SPAWN_HEIGHT
+  local rotation = quatFromAxisAngle(vec3(0, 0, 1), math.rad(cfg.car.yaw or 0)) * site.vehicleRotation
+  playercar.put(cfg.car, PLAYER_MARK, site.toWorld(position), rotation)
+  boost = cfg.boost
+end
+
+-- Pushes whatever the person drives along the run-up while they hold the throttle.
+local function helpPlayer(dtSim)
+  local vehicle = getPlayerVehicle(0)
+  if not vehicle or dtSim <= 0 then return end
+  core_vehicleBridge.registerValueChangeNotification(vehicle, 'throttle_input')
+  local throttle = core_vehicleBridge.getCachedVehicleData(vehicle:getId(), 'throttle_input') or 0
+  local at, velocity = site.toLocal(vec3(vehicle:getPosition())), vec3(vehicle:getVelocity())
+  local speed = site.directionToLocal(velocity).y
+  local isOnRunUp = math.abs(at.x) < BOOST_WIDTH and at.y > -boost.runUp - BOOST_WIDTH and at.y < TOW_END
+  if not isOnRunUp or throttle < 0.5 or speed < BOOST_MIN_SPEED or speed > boost.speed then return end
+  local push = velocity:normalized() * (boost.acceleration * dtSim)
+  vehicle:applyClusterVelocityScaleAdd(vehicle:getRefNodeId(), 1, push.x, push.y, 0)
 end
 
 -- Vehicle Lua reports its centre of gravity relative to the reference node.
@@ -250,6 +281,7 @@ local function fly(vehicle, dtReal, dtSim)
 end
 
 function M.onUpdate(dtReal, dtSim)
+  if boost then helpPlayer(dtSim) end
   if not run or run.phase == 'done' or run.phase == 'failed' then return end
   run.clock = run.clock + dtReal
   local vehicle = runningCar()

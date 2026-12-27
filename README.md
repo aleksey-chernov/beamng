@@ -31,6 +31,9 @@ made for a 2021 game and is not in this repo either. Download it, then repair, t
 uv run python tools/repair_moskvich.py <downloaded.zip> <mods folder>\moskvich2140.zip
 ```
 
+Pages disappear, so keep the downloaded zips of both mods in `mods/`. Git ignores that folder, because the mods are not ours to
+share.
+
 ## Make a video
 
 ```powershell
@@ -45,6 +48,7 @@ per stunt, and about an hour for `eralash`, whose motion blur needs five exposur
 | film one take quickly | `uv run stunts film corkscrew 2_covet --draft` |
 | cut only some takes | `uv run stunts edit corkscrew 1_moonhawk 2_covet` |
 | watch the Moskviches live, without filming | `uv run stunts show eralash` |
+| drive on a stunt's set yourself | `uv run stunts playground eralash` |
 | watch the jumps live, without filming | `uv run stunts tune corkscrew --live` |
 | see the truck flip next to the film | save your clip as `refs/truckflip.mp4`, then `uv run stunts compare` |
 | get your graphics settings back after an interrupted shoot | `uv run stunts restore-graphics` |
@@ -55,6 +59,25 @@ run code in the game.
 
 If BeamNG is already open on another map, the commands stop and say so; `--switch-level` lets them change it.
 A career session is never touched.
+
+## Playground
+
+```powershell
+uv run stunts playground eralash          # or: corkscrew, bus
+uv run stunts playground eralash white    # start in another of the stunt's cars
+```
+
+This starts the game if needed, builds the stunt's ramps and decorations, and puts you in a car in front of them. Nothing
+is directed or filmed. Swap to any other car in the game's own vehicle menu; the set stays.
+
+| Set | What to try |
+|---|---|
+| `eralash` | The ring of fire is straight ahead: hit its ramp at about 58 km/h. The narrow ramps tip a car onto two wheels: right wheels only, at about 23 km/h, then balance with the steering. |
+| `corkscrew` | The twisted ramp after a 180 m run-up. The command prints the speeds that landed on film. |
+| `bus` | The same with the big ramp. The bus is too slow for it, so holding the throttle on the run-up adds a hidden push. |
+
+In `eralash`, the pillars and ramps are solid, but the umbrellas, tables and stands are only for show, and nothing helps you
+balance on two wheels as it does in the film. `truckflip` has no playground.
 
 ## How it works
 

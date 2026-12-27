@@ -9,6 +9,7 @@ local scenery = require('moviestunts/choreography/scenery')
 local crew = require('moviestunts/choreography/crew')
 local filmcamera = require('moviestunts/lib/filmcamera')
 local pictures = require('moviestunts/lib/pictures')
+local playercar = require('moviestunts/lib/playercar')
 local stage = require('moviestunts/choreography/stage')
 
 local TAKE_ON, RESUME_ON = 3, 5
@@ -87,6 +88,20 @@ local function spawnCar(car)
   return true
 end
 
+local function buildSet(cfg)
+  stage.place(cfg.site)
+  scenery.remove() -- new ramps make physics look at every mesh, and it must not learn of the scenery
+  kickers.ensure(cfg.site, cfg.kickers or {})
+  firering.ensure(cfg.site, cfg.fireRing)
+  if cfg.colonnade then
+    colonnade.ensure(cfg.site, cfg.colonnade)
+    scenery.ensure(cfg.site, cfg.scenery, cfg.colonnade)
+  else
+    scenery.remove()
+    colonnade.remove()
+  end
+end
+
 -- cfg: { site, colonnade, scenery, cars = { [name] = { model, config, plate, paint, paint2, path, handbrake } }, duration, capture }
 -- isTest sets off sooner. Without a colonnade and its scenery the ground is left open, for many cars side by side.
 -- handbrake: { { from, to } } in the same seconds as path. driver: optional, see CAREFUL in driver.lua.
@@ -109,17 +124,7 @@ function M.start(cfg)
   be:setSimulationTimeScale(1)
   be:setPhysicsRunning(true)
   simTimeAuthority.setInstant(1)
-  stage.place(cfg.site)
-  scenery.remove() -- new ramps make physics look at every mesh, and it must not learn of the scenery
-  kickers.ensure(cfg.site, cfg.kickers or {})
-  firering.ensure(cfg.site, cfg.fireRing)
-  if cfg.colonnade then
-    colonnade.ensure(cfg.site, cfg.colonnade)
-    scenery.ensure(cfg.site, cfg.scenery, cfg.colonnade)
-  else
-    scenery.remove()
-    colonnade.remove()
-  end
+  buildSet(cfg)
   run = { cfg = cfg, phase = 'settle', t = 0, samples = {} }
   run.startT = math.huge
   for name, car in pairs(cfg.cars) do
@@ -134,6 +139,23 @@ function M.start(cfg)
     end
     crew.board(moving, model, cfg.driverSeat, cfg.driverOutfit)
     if cfg.capture.live then startFilming() end -- the camera waits in its first place
+  end
+end
+
+-- The whole set for a person to drive on; nothing is directed or filmed.
+-- cfg: as for start, but with cars = { { model, config, plate, paint, paint2, place = { right, forward, heading } } },
+-- the first of which is the person's
+function M.playground(cfg)
+  M.clear()
+  buildSet(cfg)
+  for i, car in ipairs(cfg.cars) do
+    local right, forward, heading = unpack(car.place)
+    local angle = math.rad(heading)
+    local direction = stage.directionToWorld(vec3(math.sin(angle), math.cos(angle), 0))
+    local position = stage.toWorld(vec3(right, forward, SPAWN_HEIGHT))
+    car.paint, car.paint2 = newPaint(car.paint), newPaint(car.paint2)
+    local place = i == 1 and playercar.put or playercar.park
+    place(car, CAR_MARK, position, quatFromDir(direction, vec3(0, 0, 1)), cfg.plateDesign)
   end
 end
 

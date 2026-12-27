@@ -8,9 +8,11 @@ import sys
 from stunts import choreography, ramp_jump, truckflip
 from stunts.studio import game, graphics, paths, reference, scout, window
 from stunts.studio.errors import StuntError
+from stunts.studio.playground import build
 from stunts.studio.takes import choose
 
 STUNTS = {"corkscrew": ramp_jump, "bus": ramp_jump, "truckflip": truckflip, "eralash": choreography}
+PLAYGROUNDS = [name for name, crew in STUNTS.items() if hasattr(crew, "playground")]
 RAMP_JUMPS = [name for name, crew in STUNTS.items() if crew is ramp_jump]
 
 
@@ -50,6 +52,13 @@ def film(args) -> None:
 def show(args) -> None:
     on_set(args.stunt, args.switch_level)
     STUNTS[args.stunt].show(args.stunt, args.takes)
+
+
+def playground(args) -> None:
+    plan = STUNTS[args.stunt].playground(args.stunt, args.car)  # first, as for film
+    on_set(args.stunt, args.switch_level)
+    build(plan)
+    print(plan.tip)
 
 
 def edit(args) -> None:
@@ -114,6 +123,12 @@ def main() -> None:
     sub = command(show, "play a stunt live in the game, without filming", uses_game=True)
     sub.add_argument("stunt", choices=["eralash"])
     sub.add_argument("takes", nargs="*")
+
+    sub = command(playground, "build a stunt's set and drive there yourself", uses_game=True)
+    sub.add_argument("stunt", choices=PLAYGROUNDS)
+    sub.add_argument(
+        "car", nargs="?", help="one of the stunt's cars; the game's menu has all others"
+    )
 
     sub = command(edit, "cut the filmed takes into a video; naming takes gives a short test cut")
     sub.add_argument("stunt", choices=STUNTS)

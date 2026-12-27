@@ -3,6 +3,12 @@
   "timeOfDay": 0.9,
   "site": {"x": 235, "y": -125, "z": 34.3, "heading": 0},
   "plateDesign": "vehicles/moskvich2140/plate_ussr.sktemplate.json",
+  "playground": {
+    "car": "striped",
+    "start": [21.6, 2, 0],
+    "rampsFrom": ["6_formation_towards", "7_formation_away", "21_ring_jump"],
+    "tip": "Straight ahead is the ring of fire: hit its ramp at about 58 km/h. The narrow ramps tip a car onto two wheels: right wheels only, about 23 km/h, then balance with the steering."
+  },
   "driverOutfit": {
     "hotw_driver_body": {"color": [1, 0.55, 0.04]},
     "hotw_driver_gloves": {"color": [0.5, 0.08, 0.04]},
