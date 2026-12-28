@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from stunts.choreography.film import list_takes, picture_times
-from stunts.studio import frames, paths, reference, video
+from stunts.studio import frames, paths, reference, titles, video
 from stunts.studio.errors import StuntError
 from stunts.studio.takes import choose
 
@@ -23,7 +23,7 @@ HD_COLOR = [
     "bt709",
 ]
 SPARE = 5  # pictures; a take is rounded to whole ones and may end a little short of its cut
-FADE = 1.0  # seconds; the whole video ends in black and silence
+FADE = 1.0  # seconds; the last take ends in black and silence, before the end card
 
 
 def edit(stunt: str, takes: list[str]) -> Path:
@@ -40,13 +40,21 @@ def edit(stunt: str, takes: list[str]) -> Path:
             f"[{i}:v]{GRADE},tpad=stop_mode=clone:stop={SPARE},trim=end_frame={count},"
             f"setpts=PTS-STARTPTS[take{i}];"
         )
-    fade = "" if takes else f",fade=t=out:st={sum(counts) / fps - FADE:.3f}:d={FADE}"
-    graph += "".join(f"[take{i}]" for i in range(len(chosen))) + f"concat=n={len(chosen)}{fade}[v]"
+    graph += "".join(f"[take{i}]" for i in range(len(chosen))) + f"concat=n={len(chosen)}"
+    if takes:
+        graph += "[v]"
+    else:
+        card = titles.end_card(scenes["end"], WIDTH, HEIGHT, fps)
+        graph += (
+            f",fade=t=out:st={sum(counts) / fps - FADE:.3f}:d={FADE}[film];"
+            f"{card},scale=out_range=tv:out_color_matrix=bt709,setsar=1,format=yuv420p[end];"
+            "[film][end]concat=n=2[v]"
+        )
     sound = []
     if not takes and (paths.REFS / f"{stunt}.mp4").exists():
         start, end = chosen[0]["film"][0], chosen[-1]["film"][1]
         inputs += ["-ss", start, "-t", end - start, "-i", reference.clip(stunt)]
-        graph += f";[{len(chosen)}:a]afade=t=out:st={end - start - FADE:.2f}:d={FADE}[a]"
+        graph += f";[{len(chosen)}:a]afade=t=out:st={end - start - FADE:.2f}:d={FADE},apad=pad_dur={titles.END_CARD_SECONDS}[a]"
         sound = ["-map", "[a]", "-c:a", "aac", "-b:a", "192k"]
     movie = paths.work_dir(stunt) / "joined.mp4"
     video.ffmpeg(

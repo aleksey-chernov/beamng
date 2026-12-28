@@ -9,17 +9,15 @@ import numpy as np
 from stunts.ramp_jump import soundtrack
 from stunts.ramp_jump.landing import landed
 from stunts.ramp_jump.takes import is_title, must_land, recording_path
-from stunts.studio import frames, paths, video
+from stunts.studio import frames, paths, titles, video
 from stunts.studio.errors import StuntError
 from stunts.studio.takes import choose
 
 WIDTH, HEIGHT = 1920, 804
 JOINED = "joined.mp4"
-END_CARD_SECONDS = 3.0
 KMH = 3.6
 FRAMES_PER_SPEED = 3
 AMBER = "0xFFB347"
-SHADOW = "shadowx=2:shadowy=2:shadowcolor=black@0.5"
 GRADE = (
     f"crop=iw:trunc(iw*{HEIGHT}/{WIDTH}/2)*2,scale={WIDTH}:{HEIGHT}:flags=lanczos,"
     "eq=contrast=1.10:saturation=1.10:brightness=-0.015,"
@@ -48,7 +46,7 @@ def edit(stunt: str, takes: list[str]) -> Path:
     for take, recording in zip(chosen, recordings, strict=True):
         clips.append((start, take, recording))
         start += recording["frames"] / fps
-    soundtrack.write(folder / "score.wav", clips, start + END_CARD_SECONDS, fps)
+    soundtrack.write(folder / "score.wav", clips, start + titles.END_CARD_SECONDS, fps)
 
     _join(folder, [take["name"] for take in chosen], JOINED)
     if takes:
@@ -79,7 +77,10 @@ def _render_take(stunt: str, trailer: dict, take: dict, recording: dict) -> None
         overlays = _title(trailer["title"], recording["frames"] / fps)
     elif trailer.get("speedometer"):
         _write_speed_commands(folder / f"{name}.speed", recording, fps)
-        overlays = [_caption(take["label"], 46, "h-100", 0.25, 2.8, x="90"), _speedometer(name)]
+        overlays = [
+            titles.caption(take["label"], 46, "h-100", 0.25, 2.8, x="90"),
+            _speedometer(name),
+        ]
     else:
         overlays = _label_and_top_speed(take["label"], recording)
     video.ffmpeg(
@@ -94,8 +95,8 @@ def _render_take(stunt: str, trailer: dict, take: dict, recording: dict) -> None
 def _title(lines: list[str], seconds: float) -> list[str]:
     title, subtitle = lines
     return [
-        _caption(title, 150, "h*0.34", 0.7, seconds - 0.2),
-        _caption(subtitle, 38, "h*0.56", 1.3, seconds - 0.2),
+        titles.caption(title, 150, "h*0.34", 0.7, seconds - 0.2),
+        titles.caption(subtitle, 38, "h*0.56", 1.3, seconds - 0.2),
         "fade=t=in:d=0.6",
     ]
 
@@ -103,32 +104,17 @@ def _title(lines: list[str], seconds: float) -> list[str]:
 def _label_and_top_speed(label: str, recording: dict) -> list[str]:
     top_speed = max(s["vy"] for s in recording["samples"] if s["y"] < 0)
     return [
-        _caption(label, 46, "h-125", 0.25, 2.6, x="90"),
-        _caption(f"{round(top_speed * KMH)} KM/H", 28, "h-70", 0.45, 2.6, x="92", color=AMBER),
+        titles.caption(label, 46, "h-125", 0.25, 2.6, x="90"),
+        titles.caption(
+            f"{round(top_speed * KMH)} KM/H", 28, "h-70", 0.45, 2.6, x="92", color=AMBER
+        ),
     ]
-
-
-def _caption(
-    text: str,
-    size: int,
-    y: str,
-    start: float,
-    end: float,
-    x: str = "(w-text_w)/2",
-    color: str = "white",
-) -> str:
-    text = text.replace(":", "\\:").replace("'", "")
-    alpha = f"clip(min((t-{start})/0.35\\,({end}-t)/0.35)\\,0\\,1)"
-    return (
-        f"drawtext=fontfile='{video.FONT}':text='{text}':fontsize={size}:fontcolor={color}"
-        f":x={x}:y={y}:alpha='{alpha}':{SHADOW}"
-    )
 
 
 def _speedometer(name: str) -> str:
     return (
         f"sendcmd=f={name}.speed,drawtext@speed=fontfile='{video.FONT}':text='0 KM/H'"
-        f":fontsize=40:fontcolor={AMBER}:x=w-text_w-90:y=h-95:{SHADOW}"
+        f":fontsize=40:fontcolor={AMBER}:x=w-text_w-90:y=h-95:{titles.SHADOW}"
     )
 
 
@@ -145,10 +131,9 @@ def _write_speed_commands(path: Path, recording: dict, fps: int) -> None:
 
 
 def _render_end_card(folder: Path, text: str, fps: int) -> None:
-    caption = _caption(text, 44, "(h-text_h)/2", 0.3, END_CARD_SECONDS - 0.3)
     video.ffmpeg(
-        *("-f", "lavfi", "-i", f"color=black:s={WIDTH}x{HEIGHT}:r={fps}:d={END_CARD_SECONDS}"),
-        *("-vf", f"{caption},format=yuv420p", "-c:v", "libx264", "-crf", 17),
+        *("-f", "lavfi", "-i", titles.end_card(text, WIDTH, HEIGHT, fps)),
+        *("-vf", "format=yuv420p", "-c:v", "libx264", "-crf", 17),
         "end.mp4",
         cwd=folder,
     )
